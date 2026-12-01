@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { ReadBlock } from './ReadBlock';
 import { deleteDeal, errorMessage, fetchLeadDeals, fetchOpportunity } from '../data/api';
 import type { PipelineRow } from '../data/types';
 import { OPP_STAGE_LABEL } from '../data/types';
@@ -7,7 +8,7 @@ import { useAsync } from '../lib/useAsync';
 import { DealDrawer, lineLabel, lineTotals } from './DealDrawer';
 import { Drawer } from './Drawer';
 import { Timeline } from './Timeline';
-import { Empty, ErrorBox, LeadLinks, Loading, ScorePill, StageBadge } from './ui';
+import { BrandChip, Empty, ErrorBox, LeadLinks, Loading, ScorePill, StageBadge } from './ui';
 
 function DealBlock({ leadName, onOpen }: { leadName: string; onOpen: () => void }) {
   const opp = useAsync(() => fetchOpportunity(leadName), [leadName]);
@@ -126,9 +127,9 @@ export function LeadDrawer({
             <div>
               <h2 id="drawer-title">{lead.name}</h2>
               <div className="drawer-meta">
-                {lead.brand && <span>{lead.brand}</span>}
+                <BrandChip brand={lead.brand} />
                 <StageBadge stage={lead.stage} />
-                <ScorePill score={lead.score10} />
+                <ScorePill score={lead.effective_score10 ?? lead.score10} mine={lead.my_score10 != null} batchScore={lead.score10} />
                 {lead.label && <span className="pill pill-muted">{lead.label}</span>}
               </div>
             </div>
@@ -140,6 +141,11 @@ export function LeadDrawer({
           <section className="drawer-section drawer-section-first">
             <h3>Deal</h3>
             <DealBlock key={version} leadName={lead.name} onOpen={() => setDealOpen(true)} />
+          </section>
+
+          <section className="drawer-section">
+            <h3>Your read</h3>
+            <ReadBlock lead={lead} onChanged={onChanged} />
           </section>
 
           <dl className="drawer-facts">
