@@ -4,7 +4,9 @@ import { Loading } from './components/ui';
 import { configError } from './data/supabase';
 import { FiltersProvider } from './lib/filters';
 import { SessionProvider, useSession } from './lib/session';
+import { EarnedPage } from './pages/Earned';
 import { InsightsPage } from './pages/Insights';
+import { OpportunitiesPage } from './pages/Opportunities';
 import { PipelinePage } from './pages/Pipeline';
 import { SettingsPage } from './pages/Settings';
 import { SignInPage } from './pages/SignIn';
@@ -31,7 +33,9 @@ function Shell() {
         <Routes>
           <Route path="/" element={<TodayPage />} />
           <Route path="/pipeline" element={<PipelinePage />} />
+          <Route path="/opportunities" element={<OpportunitiesPage />} />
           <Route path="/insights" element={<InsightsPage />} />
+          <Route path="/earned" element={<EarnedPage />} />
           <Route path="/settings" element={<SettingsPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

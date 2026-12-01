@@ -118,6 +118,9 @@ export function PipelinePage() {
             {s === 'won' && summary.data && (
               <span className="stage-tile-extra num">{fmtEur(summary.data.wonCommission)}</span>
             )}
+            {s === 'opportunity' && summary.data && (
+              <span className="stage-tile-extra num">{fmtEur(summary.data.opportunityWeighted)} weighted</span>
+            )}
           </button>
         ))}
       </div>

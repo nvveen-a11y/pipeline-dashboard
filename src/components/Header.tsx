@@ -7,7 +7,9 @@ import { PERIODS } from '../lib/time';
 const NAV = [
   { to: '/', label: 'Today', end: true },
   { to: '/pipeline', label: 'Pipeline' },
+  { to: '/opportunities', label: 'Opportunities' },
   { to: '/insights', label: 'Insights' },
+  { to: '/earned', label: 'Earned' },
   { to: '/settings', label: 'Settings' },
 ];
 
