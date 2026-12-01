@@ -185,3 +185,45 @@ export function last4FullWeeks(today: DateStr = amsDate()): DateRange {
   const thisMonday = startOfWeek(today);
   return { from: addDays(thisMonday, -28), to: addDays(thisMonday, -1) };
 }
+
+// ---- Local Amsterdam date/time <-> instants (for form inputs) ----------------
+
+/** "2026-12-01" + "14:30" in Amsterdam → ISO instant. */
+export function amsLocalToIso(day: DateStr, time: string): string {
+  const [y, m, d] = day.split('-').map(Number);
+  const [hh, mm] = (time || '00:00').split(':').map(Number);
+  const guess = Date.UTC(y, m - 1, d, hh || 0, mm || 0);
+  let t = guess - offsetMs(new Date(guess));
+  t = guess - offsetMs(new Date(t));
+  return new Date(t).toISOString();
+}
+
+/** ISO instant → { date: 'YYYY-MM-DD', time: 'HH:MM' } in Amsterdam. */
+export function isoToAmsLocal(iso: string | null | undefined): { date: string; time: string } {
+  if (!iso) return { date: '', time: '' };
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return { date: '', time: '' };
+  const p = amsParts(d);
+  return { date: amsDate(d), time: `${String(p.hour % 24).padStart(2, '0')}:${String(p.minute).padStart(2, '0')}` };
+}
+
+/** 'YYYY-MM' of an Amsterdam date. */
+export function monthKey(day: DateStr = amsDate()): string {
+  return day.slice(0, 7);
+}
+
+export function monthRange(key: string): DateRange {
+  const from = `${key}-01`;
+  return { from, to: endOfMonth(from) };
+}
+
+export function addMonths(key: string, n: number): string {
+  const [y, m] = key.split('-').map(Number);
+  const d = new Date(Date.UTC(y, m - 1 + n, 1));
+  return d.toISOString().slice(0, 7);
+}
+
+/** Whole days from today (Amsterdam) to `day`; negative when in the past. */
+export function daysFromToday(day: DateStr, today: DateStr = amsDate()): number {
+  return Math.round((toUtc(day).getTime() - toUtc(today).getTime()) / 86400_000);
+}

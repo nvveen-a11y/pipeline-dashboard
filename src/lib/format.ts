@@ -91,3 +91,16 @@ export function toInputNumber(n: number | null | undefined): string {
   if (n == null) return '';
   return String(n).replace('.', ',');
 }
+
+const monthFmt = new Intl.DateTimeFormat('nl-NL', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+
+/** '2026-12' → "december 2026". */
+export function fmtMonth(key: string): string {
+  return monthFmt.format(new Date(`${key}-15T12:00:00Z`));
+}
+
+/** Plain nl number for CSV: no thousands separator, decimal comma. */
+export function csvNumber(n: number | null | undefined): string {
+  if (n == null || Number.isNaN(n)) return '';
+  return String(Math.round(n * 100) / 100).replace('.', ',');
+}

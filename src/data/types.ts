@@ -1,6 +1,6 @@
 /** Types mirroring the Supabase schema. The schema is owned elsewhere: do not change it here. */
 
-export type EventKind = 'call_start' | 'call_end' | 'outcome';
+export type EventKind = 'call_start' | 'call_end' | 'outcome' | 'opportunity' | 'sale';
 
 export type Outcome =
   | 'voicemail'
@@ -13,7 +13,7 @@ export type Outcome =
   | 'transfer_customer'
   | 'number_out_of_service';
 
-export type Stage = 'new' | 'attempted' | 'follow_up' | 'lost' | 'won' | 'discarded';
+export type Stage = 'new' | 'attempted' | 'follow_up' | 'opportunity' | 'lost' | 'won' | 'discarded';
 
 export type Json = string | number | boolean | null | Json[] | { [key: string]: Json };
 
@@ -69,23 +69,143 @@ export interface BatchRow {
 export interface ProductRow {
   id: string;
   name: string;
+  product_group: string | null;
+  tier: string | null;
+  price_eur: number | null;
+  /** Stored per product (usually 1.8 × price); never computed in the app. */
   commission_eur: number;
+  sort: number;
   active: boolean;
   owner: string;
 }
 
+/** One row per product line sold. price_eur and commission_eur are line totals. */
 export interface DealRow {
   id: string;
+  client_id: string | null;
+  opportunity_id: string | null;
   lead_name: string | null;
   lead_key: string | null;
   hubspot_record_id: string | null;
   brand: string | null;
   product_id: string | null;
+  product_group: string | null;
+  tier_name: string | null;
+  qty: number | null;
+  price_eur: number | null;
   commission_eur: number;
   won_at: string;
   note: string | null;
   owner: string;
 }
+
+// ---- Opportunities ------------------------------------------------------------
+
+export type OppStage = 'discussed' | 'proposal' | 'negotiation' | 'verbal' | 'won' | 'lost';
+
+export const OPP_STAGES: OppStage[] = ['discussed', 'proposal', 'negotiation', 'verbal', 'won', 'lost'];
+export const OPEN_OPP_STAGES: OppStage[] = ['discussed', 'proposal', 'negotiation', 'verbal'];
+
+export const OPP_STAGE_LABEL: Record<OppStage, string> = {
+  discussed: 'Discussed',
+  proposal: 'Proposal',
+  negotiation: 'Negotiation',
+  verbal: 'Verbal yes',
+  won: 'Won',
+  lost: 'Lost',
+};
+
+export const OPP_DEFAULT_PROBABILITY: Record<OppStage, number> = {
+  discussed: 10,
+  proposal: 30,
+  negotiation: 50,
+  verbal: 80,
+  won: 100,
+  lost: 0,
+};
+
+export interface OpportunityRow {
+  id: string;
+  lead_name: string;
+  lead_key: string;
+  hubspot_record_id: string | null;
+  brand: string | null;
+  stage: OppStage;
+  probability: number;
+  expected_close: string | null; // 'YYYY-MM-DD'
+  next_step: string | null;
+  next_step_at: string | null;
+  note: string | null;
+  lost_reason: string | null;
+  created_at: string;
+  updated_at: string;
+  closed_at: string | null;
+  owner: string;
+}
+
+export interface OpportunityLineRow {
+  id: string;
+  opportunity_id: string;
+  product_id: string | null;
+  product_group: string | null;
+  tier_name: string | null;
+  qty: number;
+  /** Per unit. */
+  price_eur: number;
+  /** Per unit. */
+  commission_eur: number;
+  owner: string;
+}
+
+/** v_opportunities: every opportunity column plus line aggregates. */
+export interface OpportunityView extends Omit<OpportunityRow, 'owner'> {
+  lines: number;
+  products: string | null;
+  value_eur: number | null;
+  commission_eur: number | null;
+  weighted_commission_eur: number | null;
+}
+
+/** A line as the database functions send and receive it (per-unit amounts). */
+export interface OppLine {
+  product_id: string | null;
+  group: string | null;
+  tier: string;
+  qty: number;
+  price_eur: number;
+  commission_eur: number;
+}
+
+/** save_opportunity(payload) */
+export interface SaveOpportunityPayload {
+  lead_name: string;
+  hubspot_record_id?: string | null;
+  brand?: string | null;
+  stage?: OppStage;
+  probability?: number;
+  expected_close?: string | null;
+  next_step?: string | null;
+  next_step_at?: string | null;
+  note?: string | null;
+  lost_reason?: string | null;
+  client_id?: string;
+  /** When present, replaces all lines. */
+  lines?: OppLine[];
+}
+
+/** record_sale(payload) */
+export interface RecordSalePayload {
+  client_id: string;
+  lead_name: string;
+  hubspot_record_id?: string | null;
+  brand?: string | null;
+  note?: string | null;
+  won_at?: string;
+  lines: OppLine[];
+}
+
+/** get_opportunity(p_lead_name) */
+export type OpportunityWithLines = Omit<OpportunityRow, 'owner'> & { lines: OppLine[] };
 
 export type GoalPeriod = 'day' | 'week' | 'month';
 export type GoalMetric = 'dials' | 'connects' | 'mails_sent' | 'follow_ups' | 'deals' | 'commission_eur';
@@ -124,6 +244,11 @@ export interface PipelineRow {
   won_at: string | null;
   commission_eur: number | null;
   stage: Stage;
+  opportunity_stage: OppStage | null;
+  opportunity_probability: number | null;
+  opportunity_commission_eur: number | null;
+  opportunity_weighted_eur: number | null;
+  opportunity_expected_close: string | null;
 }
 
 export interface DailyRow {
@@ -149,12 +274,13 @@ export interface DealsDailyRow {
 
 // ---- Labels ----------------------------------------------------------------
 
-export const STAGES: Stage[] = ['new', 'attempted', 'follow_up', 'won', 'lost', 'discarded'];
+export const STAGES: Stage[] = ['new', 'attempted', 'follow_up', 'opportunity', 'won', 'lost', 'discarded'];
 
 export const STAGE_LABEL: Record<Stage, string> = {
   new: 'New',
   attempted: 'Attempted',
   follow_up: 'Follow-up',
+  opportunity: 'Opportunity',
   won: 'Won',
   lost: 'Lost',
   discarded: 'Discarded',
@@ -183,7 +309,7 @@ export const GOAL_METRICS: { key: GoalMetric; label: string; money?: boolean }[]
   { key: 'mails_sent', label: 'Mails sent' },
   { key: 'follow_ups', label: 'Follow-ups' },
   { key: 'deals', label: 'Deals' },
-  { key: 'commission_eur', label: 'Commission (€)', money: true },
+  { key: 'commission_eur', label: 'Earned commission (€)', money: true },
 ];
 
 export const GOAL_PERIODS: { key: GoalPeriod; label: string }[] = [
