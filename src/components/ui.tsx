@@ -1,6 +1,6 @@
 import { ReactNode } from 'react';
 import type { Stage } from '../data/types';
-import { STAGE_LABEL } from '../data/types';
+import { displayBrand, STAGE_LABEL } from '../data/types';
 import { hubspotUrl, PAGE_SIZE, websiteUrl } from '../data/api';
 import { fmtInt } from '../lib/format';
 import type { GoalStatus } from '../lib/metrics';
@@ -66,14 +66,33 @@ export function ErrorBox({ message, onRetry }: { message: string; onRetry?: () =
   );
 }
 
-export function ScorePill({ score }: { score: number | null }) {
+/** Score as x/10: green 7–10, amber 4–6, grey 1–3. A dot marks the user's own read. */
+export function ScorePill({ score, mine = false, batchScore }: { score: number | null; mine?: boolean; batchScore?: number | null }) {
   if (score == null) return <span className="pill pill-muted">–</span>;
-  const cls = score >= 8 ? 'pill-good' : score >= 5 ? 'pill-mid' : 'pill-muted';
+  const cls = score >= 7 ? 'pill-good' : score >= 4 ? 'pill-warn' : 'pill-muted';
+  const title = mine
+    ? `Your read${batchScore != null ? ` (batch: ${batchScore}/10)` : ' (no batch score)'}`
+    : `Score ${score} out of 10`;
   return (
-    <span className={`pill ${cls}`} title={`Score ${score} out of 10`}>
+    <span className={`pill ${cls} ${mine ? 'pill-mine' : ''}`} title={title}>
+      {mine && <span className="mine-dot" aria-hidden="true" />}
       {score}/10
+      {mine && <span className="sr-only"> (your read)</span>}
     </span>
   );
+}
+
+/** Brand as a quiet chip; legacy names shown as Online Essentials EU. */
+export function BrandChip({ brand }: { brand: string | null | undefined }) {
+  const b = displayBrand(brand);
+  if (!b) {
+    return (
+      <span className="muted" title="Set it in the lead drawer or in HubSpot's Lead intel panel">
+        –<span className="sr-only">No brand</span>
+      </span>
+    );
+  }
+  return <span className="brand-chip">{b}</span>;
 }
 
 export function StageBadge({ stage }: { stage: Stage }) {

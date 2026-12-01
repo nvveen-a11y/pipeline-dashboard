@@ -1,10 +1,17 @@
 import { KeyboardEvent, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { fetchPipelinePage, fetchStageSummary, PipelineSortKey } from '../data/api';
-import type { PipelineRow, Stage } from '../data/types';
-import { outcomeLabel, STAGE_LABEL, STAGES } from '../data/types';
+import {
+  dueAt,
+  fetchMoneySummary,
+  fetchPipelinePage,
+  fetchQuickListCounts,
+  fetchStageSummary,
+  PipelineSortKey,
+} from '../data/api';
+import type { PipelineRow, QuickList, Stage } from '../data/types';
+import { OPP_STAGE_LABEL, outcomeLabel, QUICK_LISTS, STAGE_LABEL, STAGES } from '../data/types';
 import { LeadDrawer } from '../components/LeadDrawer';
-import { Card, Empty, ErrorBox, Loading, Pagination, ScorePill, StageBadge } from '../components/ui';
+import { BrandChip, Card, Empty, ErrorBox, Loading, Pagination, ScorePill, StageBadge } from '../components/ui';
 import { useFilters } from '../lib/filters';
 import { fmtDateTime, fmtEur, fmtInt } from '../lib/format';
 import { useAsync } from '../lib/useAsync';
@@ -13,17 +20,19 @@ const COLUMNS: { key: PipelineSortKey; label: string; num?: boolean; defaultAsc:
   { key: 'name', label: 'Name', defaultAsc: true },
   { key: 'brand', label: 'Brand', defaultAsc: true },
   { key: 'stage', label: 'Stage', defaultAsc: true },
-  { key: 'score10', label: 'Score', num: true, defaultAsc: false },
+  { key: 'effective_score10', label: 'Score', num: true, defaultAsc: false },
+  { key: 'opportunity_commission_eur', label: 'Potential', num: true, defaultAsc: false },
   { key: 'attempts', label: 'Attempts', num: true, defaultAsc: false },
   { key: 'last_outcome', label: 'Last outcome', defaultAsc: true },
   { key: 'next_follow_up_at', label: 'Next follow-up', defaultAsc: true },
   { key: 'last_activity_at', label: 'Last activity', defaultAsc: false },
-  { key: 'commission_eur', label: 'Commission', num: true, defaultAsc: false },
+  { key: 'commission_eur', label: 'Earned', num: true, defaultAsc: false },
 ];
 
 const isStage = (s: string | null): s is Stage => !!s && (STAGES as string[]).includes(s);
+const isList = (s: string | null): s is QuickList => !!s && QUICK_LISTS.some((l) => l.key === s);
 
-function followUpClass(iso: string | null): string {
+function lateClass(iso: string | null): string {
   if (!iso) return '';
   const t = new Date(iso).getTime();
   const now = Date.now();
@@ -32,15 +41,30 @@ function followUpClass(iso: string | null): string {
   return '';
 }
 
+/** Next follow-up cell: the follow-up, or the opportunity's next step when that is earlier. */
+function NextCell({ r }: { r: PipelineRow }) {
+  const due = dueAt(r);
+  if (!due) return <span className="muted">–</span>;
+  const isStep = due !== (r.stage === 'follow_up' ? r.next_follow_up_at : null);
+  return (
+    <span className={lateClass(due)}>
+      {fmtDateTime(due)}
+      {isStep && <div className="cell-sub">{r.opportunity_next_step || 'Next step'}</div>}
+    </span>
+  );
+}
+
 export function PipelinePage() {
   const { brand } = useFilters();
   const [params, setParams] = useSearchParams();
   const stageParam = params.get('stage');
   const stage = isStage(stageParam) ? stageParam : null;
+  const listParam = params.get('list');
+  const list = isList(listParam) ? listParam : null;
   const search = params.get('q') ?? '';
 
   const [searchInput, setSearchInput] = useState(search);
-  const [sort, setSort] = useState<PipelineSortKey>('last_activity_at');
+  const [sort, setSort] = useState<PipelineSortKey | null>(null);
   const [ascending, setAscending] = useState(false);
   const [page, setPage] = useState(0);
   const [open, setOpen] = useState<PipelineRow | null>(null);
@@ -57,18 +81,26 @@ export function PipelinePage() {
     return () => window.clearTimeout(id);
   }, [searchInput, search, params, setParams]);
 
-  useEffect(() => setPage(0), [brand, stage, search, sort, ascending]);
+  useEffect(() => setPage(0), [brand, stage, list, search, sort, ascending]);
+  useEffect(() => setSort(null), [list]);
 
   const summary = useAsync(() => fetchStageSummary(brand), [brand]);
+  const counts = useAsync(() => fetchQuickListCounts(brand, search), [brand, search]);
+  const money = useAsync(
+    () => (list === 'money' ? fetchMoneySummary(brand, search) : Promise.resolve(null)),
+    [brand, search, list],
+  );
   const table = useAsync(
-    () => fetchPipelinePage({ brand, stage, search, sort, ascending, page }),
-    [brand, stage, search, sort, ascending, page],
+    () => fetchPipelinePage({ brand, stage, list, search, sort, ascending, page }),
+    [brand, stage, list, search, sort, ascending, page],
   );
 
-  const setStage = (s: Stage | null) => {
+  // A quick list and a stage filter are exclusive, so the chip counts always match the table.
+  const setFilter = (key: 'stage' | 'list', value: string | null) => {
     const next = new URLSearchParams(params);
-    if (s && s !== stage) next.set('stage', s);
-    else next.delete('stage');
+    next.delete('stage');
+    next.delete('list');
+    if (value && value !== params.get(key)) next.set(key, value);
     setParams(next);
   };
 
@@ -89,15 +121,37 @@ export function PipelinePage() {
 
   const refresh = () => {
     summary.reload();
+    counts.reload();
+    money.reload();
     table.reload();
   };
+
+  const listInfo = QUICK_LISTS.find((l) => l.key === list);
 
   return (
     <div className="page">
       <h1 className="page-title">Pipeline</h1>
 
+      <div className="quick-lists" role="group" aria-label="Quick lists">
+        <button type="button" className={`chip ${!list ? 'on' : ''}`} aria-pressed={!list} onClick={() => setFilter('list', null)}>
+          All <span className="chip-count num">{counts.data ? fmtInt(counts.data.all) : '…'}</span>
+        </button>
+        {QUICK_LISTS.map((l) => (
+          <button
+            key={l.key}
+            type="button"
+            className={`chip chip-${l.key} ${list === l.key ? 'on' : ''}`}
+            aria-pressed={list === l.key}
+            onClick={() => setFilter('list', l.key)}
+          >
+            {l.label} <span className="chip-count num">{counts.data ? fmtInt(counts.data[l.key]) : '…'}</span>
+          </button>
+        ))}
+      </div>
+      {counts.error && <ErrorBox message={counts.error} onRetry={counts.reload} />}
+
       <div className="stage-strip" role="group" aria-label="Filter by stage">
-        <button type="button" className={`stage-tile ${stage === null ? 'on' : ''}`} aria-pressed={stage === null} onClick={() => setStage(null)}>
+        <button type="button" className={`stage-tile ${stage === null && !list ? 'on' : ''}`} aria-pressed={stage === null && !list} onClick={() => setFilter('stage', null)}>
           <span className="stage-tile-label">All</span>
           <span className="stage-tile-count num">
             {summary.data ? fmtInt(Object.values(summary.data.counts).reduce((a, b) => a + b, 0)) : '–'}
@@ -109,7 +163,7 @@ export function PipelinePage() {
             type="button"
             className={`stage-tile stage-tile-${s} ${stage === s ? 'on' : ''}`}
             aria-pressed={stage === s}
-            onClick={() => setStage(s)}
+            onClick={() => setFilter('stage', s)}
           >
             <span className="stage-tile-label">{STAGE_LABEL[s]}</span>
             <span className="stage-tile-count num">
@@ -127,7 +181,7 @@ export function PipelinePage() {
       {summary.error && <ErrorBox message={summary.error} onRetry={summary.reload} />}
 
       <Card
-        title={stage ? `${STAGE_LABEL[stage]} leads` : 'All leads'}
+        title={listInfo ? listInfo.label : stage ? `${STAGE_LABEL[stage]} leads` : 'All leads'}
         action={
           <label className="search">
             <span className="sr-only">Search by name</span>
@@ -140,6 +194,27 @@ export function PipelinePage() {
           </label>
         }
       >
+        {list === 'money' && (
+          <div className="summary-bar" aria-live="polite">
+            {money.data ? (
+              <>
+                <span>
+                  <strong className="num">{fmtInt(money.data.count)}</strong> {money.data.count === 1 ? 'deal' : 'deals'}
+                </span>
+                <span>
+                  Commission <strong className="num money">{fmtEur(money.data.commission)}</strong>
+                </span>
+                <span>
+                  Weighted <strong className="num">{fmtEur(money.data.weighted)}</strong>
+                </span>
+              </>
+            ) : money.error ? (
+              <span className="goal-bad">{money.error}</span>
+            ) : (
+              <span className="skeleton skeleton-inline" style={{ width: 200 }} />
+            )}
+          </div>
+        )}
         {table.error ? (
           <ErrorBox message={table.error} onRetry={table.reload} />
         ) : table.loading && !table.data ? (
@@ -147,10 +222,12 @@ export function PipelinePage() {
         ) : !table.data?.rows.length ? (
           <Empty>
             {search
-              ? `No leads match "${search}".`
-              : stage
-                ? `No leads in ${STAGE_LABEL[stage].toLowerCase()} right now.`
-                : 'No leads yet: the browser scripts add them when a batch is loaded.'}
+              ? `No leads match "${search}"${listInfo ? ` in ${listInfo.label.toLowerCase()}` : ''}.`
+              : listInfo
+                ? listInfo.empty
+                : stage
+                  ? `No leads in ${STAGE_LABEL[stage].toLowerCase()} right now.`
+                  : 'No leads yet: the browser scripts add them when a batch is loaded, or when you rate a lead.'}
           </Empty>
         ) : (
           <>
@@ -185,23 +262,46 @@ export function PipelinePage() {
                       onKeyDown={(e) => rowKey(e, r)}
                       aria-label={`Open ${r.name}`}
                     >
-                      <td className="cell-name">{r.name}</td>
-                      <td>{r.brand ?? <span className="muted">–</span>}</td>
+                      <td className="cell-name">
+                        {r.name}
+                        {r.my_note && (
+                          <div className="cell-sub cell-note" title={r.my_note}>
+                            {r.my_note}
+                          </div>
+                        )}
+                      </td>
+                      <td>
+                        <BrandChip brand={r.brand} />
+                      </td>
                       <td>
                         <StageBadge stage={r.stage} />
+                        {r.stage === 'opportunity' && r.opportunity_stage && (
+                          <div className="cell-sub">
+                            {OPP_STAGE_LABEL[r.opportunity_stage]}
+                            {r.opportunity_probability != null ? ` · ${r.opportunity_probability}%` : ''}
+                          </div>
+                        )}
                       </td>
                       <td className="num">
-                        <ScorePill score={r.score10} />
+                        <ScorePill score={r.effective_score10} mine={r.my_score10 != null} batchScore={r.score10} />
+                      </td>
+                      <td className="num" title={r.opportunity_products ?? undefined}>
+                        {r.opportunity_commission_eur != null && r.opportunity_stage && !['won', 'lost'].includes(r.opportunity_stage) ? (
+                          <>
+                            <strong>{fmtEur(Number(r.opportunity_commission_eur), true)}</strong>
+                            <div className="cell-sub">weighted {fmtEur(Number(r.opportunity_weighted_eur ?? 0), true)}</div>
+                          </>
+                        ) : (
+                          <span className="muted">–</span>
+                        )}
                       </td>
                       <td className="num">{fmtInt(r.attempts)}</td>
                       <td>
                         {r.last_outcome || r.last_outcome_text ? outcomeLabel(r.last_outcome, r.last_outcome_text) : <span className="muted">–</span>}
-                        {r.stage === 'lost' && r.last_reason_text && (
-                          <div className="cell-sub">{r.last_reason_text}</div>
-                        )}
+                        {r.stage === 'lost' && r.last_reason_text && <div className="cell-sub">{r.last_reason_text}</div>}
                       </td>
-                      <td className={`num ${r.stage === 'follow_up' ? followUpClass(r.next_follow_up_at) : ''}`}>
-                        {fmtDateTime(r.next_follow_up_at)}
+                      <td className="num">
+                        <NextCell r={r} />
                       </td>
                       <td className="num">{fmtDateTime(r.last_activity_at)}</td>
                       <td className="num">{r.commission_eur ? fmtEur(Number(r.commission_eur)) : <span className="muted">–</span>}</td>
