@@ -249,7 +249,95 @@ export interface PipelineRow {
   opportunity_commission_eur: number | null;
   opportunity_weighted_eur: number | null;
   opportunity_expected_close: string | null;
+  my_score10: number | null;
+  my_note: string | null;
+  /** The user's own score, else the batch score. */
+  effective_score10: number | null;
+  my_updated_at: string | null;
+  opportunity_products: string | null;
+  opportunity_value_eur: number | null;
+  opportunity_next_step: string | null;
+  opportunity_next_step_at: string | null;
+  opportunity_updated_at: string | null;
 }
+
+/** set_lead_read(payload): only the keys present change. */
+export interface LeadReadPayload {
+  lead_name: string;
+  my_score10?: number | null;
+  my_note?: string | null;
+  brand?: string | null;
+  hubspot_record_id?: string | null;
+}
+
+/** set_lead_read / get_lead result. */
+export interface LeadRead {
+  my_score10: number | null;
+  my_note: string | null;
+  brand: string | null;
+  score10: number | null;
+  my_updated_at: string | null;
+}
+
+// ---- Brands -------------------------------------------------------------------
+
+export const BRAND_EU = 'Online Essentials EU';
+export const BRAND_CYLEX = 'Cylex NL';
+/** Older values that mean Online Essentials EU. */
+export const LEGACY_EU_BRANDS = ['Telenet', 'OE Belgium'];
+/** Filter value for leads without a brand. */
+export const NO_BRAND = '__none__';
+
+export function displayBrand(b: string | null | undefined): string | null {
+  if (!b || !b.trim()) return null;
+  return LEGACY_EU_BRANDS.some((x) => x.toLowerCase() === b.trim().toLowerCase()) ? BRAND_EU : b.trim();
+}
+
+/** Raw database values a brand filter must match. */
+export function brandValues(b: string): string[] {
+  return b === BRAND_EU ? [BRAND_EU, ...LEGACY_EU_BRANDS] : [b];
+}
+
+/** EU and Cylex first, then the rest alphabetically; legacy names folded into EU. */
+export function orderBrands(list: (string | null | undefined)[]): string[] {
+  const set = new Set<string>([BRAND_EU, BRAND_CYLEX]);
+  const rest = [...new Set(list.map(displayBrand).filter((b): b is string => !!b && !set.has(b)))].sort((a, b) =>
+    a.localeCompare(b, 'nl'),
+  );
+  return [BRAND_EU, BRAND_CYLEX, ...rest];
+}
+
+// ---- Quick lists ----------------------------------------------------------------
+
+export type QuickList = 'hot' | 'money' | 'due' | 'cold' | 'picks';
+
+export const QUICK_LISTS: { key: QuickList; label: string; empty: string }[] = [
+  {
+    key: 'hot',
+    label: 'Hot list',
+    empty: 'No hot leads right now: leads scoring 7 or more that are open and not called today show up here.',
+  },
+  {
+    key: 'money',
+    label: 'Money this week',
+    empty: 'No deals expected to close this week: set an expected close date or a next step on an opportunity.',
+  },
+  {
+    key: 'due',
+    label: 'Due today',
+    empty: 'Nothing due today: follow-ups and opportunity next steps dated up to today show up here.',
+  },
+  {
+    key: 'cold',
+    label: 'Going cold',
+    empty: 'Nothing going cold: opportunities untouched for 7 days and follow-ups more than 2 days overdue show up here.',
+  },
+  {
+    key: 'picks',
+    label: 'My picks',
+    empty: 'No picks yet: give a lead your own score under Your read in the lead drawer.',
+  },
+];
 
 export interface DailyRow {
   day: string;
