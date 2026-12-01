@@ -6,6 +6,11 @@ import type { PostgrestError, Session } from '@supabase/supabase-js';
 import { supabase } from './supabase';
 import type {
   BatchRow,
+  OppLine,
+  OpportunityView,
+  OpportunityWithLines,
+  RecordSalePayload,
+  SaveOpportunityPayload,
   DailyRow,
   DealRow,
   DealsDailyRow,
@@ -157,16 +162,30 @@ export function fetchDealsDaily(range: DateRange, brand: string | null): Promise
 // ---- Pipeline ------------------------------------------------------------------
 
 const PIPELINE_COLS =
-  'name,lead_key,batch,phone,website,locality,score10,tier,label,angle,discard,hubspot_record_id,attempts,logs,first_activity_at,last_activity_at,last_outcome,last_outcome_text,last_reason_text,next_follow_up_at,last_note,talk_seconds,brand,won_at,commission_eur,stage';
+  'name,lead_key,batch,phone,website,locality,score10,tier,label,angle,discard,hubspot_record_id,attempts,logs,first_activity_at,last_activity_at,last_outcome,last_outcome_text,last_reason_text,next_follow_up_at,last_note,talk_seconds,brand,won_at,commission_eur,stage,opportunity_stage,opportunity_probability,opportunity_commission_eur,opportunity_weighted_eur,opportunity_expected_close';
 
-export interface CallNextItem {
-  lead: PipelineRow;
-  kind: 'due' | 'overdue' | 'new' | 'attempted';
-}
+const OPP_COLS =
+  'id,lead_name,lead_key,hubspot_record_id,brand,stage,probability,expected_close,next_step,next_step_at,note,lost_reason,created_at,updated_at,closed_at,lines,products,value_eur,commission_eur,weighted_commission_eur';
 
-/** Up to `limit` leads to call now: due follow-ups, then new by score, then retries. */
+export type CallNextItem =
+  | { kind: 'next_step'; overdue: boolean; opp: OpportunityView; lead?: undefined }
+  | { kind: 'due' | 'overdue' | 'new' | 'attempted'; lead: PipelineRow; opp?: undefined };
+
+/**
+ * Up to `limit` leads to call now: open opportunities whose next step is due,
+ * then due follow-ups, then new by score, then retries.
+ */
 export async function fetchCallNext(brand: string | null, limit = 15): Promise<CallNextItem[]> {
   const nowIso = new Date().toISOString();
+  let oq = supabase
+    .from('v_opportunities')
+    .select(OPP_COLS)
+    .in('stage', ['discussed', 'proposal', 'negotiation', 'verbal'])
+    .lte('next_step_at', nowIso)
+    .order('next_step_at', { ascending: true })
+    .limit(limit);
+  if (brand) oq = oq.eq('brand', brand);
+  const oppsDue = oq;
   const base = () => {
     const q = supabase.from('v_pipeline').select(PIPELINE_COLS);
     return brand ? q.eq('brand', brand) : q;
@@ -185,13 +204,23 @@ export async function fetchCallNext(brand: string | null, limit = 15): Promise<C
       .limit(limit),
   ]);
   const twoDaysAgo = Date.now() - 2 * 86400_000;
-  const items: CallNextItem[] = [
+  const opps = check(await oppsDue) as unknown as OpportunityView[];
+  const seen = new Set(opps.map((o) => o.lead_key));
+  const leadItems: CallNextItem[] = [
     ...(check(due) as PipelineRow[]).map((lead) => ({
       lead,
-      kind: (new Date(lead.next_follow_up_at!).getTime() < twoDaysAgo ? 'overdue' : 'due') as CallNextItem['kind'],
+      kind: (new Date(lead.next_follow_up_at!).getTime() < twoDaysAgo ? 'overdue' : 'due') as 'due' | 'overdue',
     })),
     ...(check(fresh) as PipelineRow[]).map((lead) => ({ lead, kind: 'new' as const })),
     ...(check(retry) as PipelineRow[]).map((lead) => ({ lead, kind: 'attempted' as const })),
+  ];
+  const items: CallNextItem[] = [
+    ...opps.map((opp) => ({
+      kind: 'next_step' as const,
+      opp,
+      overdue: new Date(opp.next_step_at!).getTime() < twoDaysAgo,
+    })),
+    ...leadItems.filter((i) => !seen.has(i.lead!.lead_key)),
   ];
   return items.slice(0, limit);
 }
@@ -199,6 +228,7 @@ export async function fetchCallNext(brand: string | null, limit = 15): Promise<C
 export interface StageSummary {
   counts: Record<Stage, number>;
   wonCommission: number;
+  opportunityWeighted: number;
 }
 
 export async function fetchStageSummary(brand: string | null): Promise<StageSummary> {
@@ -214,10 +244,16 @@ export async function fetchStageSummary(brand: string | null): Promise<StageSumm
     if (brand) q = q.eq('brand', brand);
     return q.range(from, to);
   });
-  const [counts, won] = await Promise.all([Promise.all(STAGES.map(countFor)), wonRows]);
+  const oppRows = fetchAll<{ opportunity_weighted_eur: number | null }>((from, to) => {
+    let q = supabase.from('v_pipeline').select('opportunity_weighted_eur').eq('stage', 'opportunity');
+    if (brand) q = q.eq('brand', brand);
+    return q.range(from, to);
+  });
+  const [counts, won, opp] = await Promise.all([Promise.all(STAGES.map(countFor)), wonRows, oppRows]);
   return {
     counts: Object.fromEntries(STAGES.map((s, i) => [s, counts[i]])) as Record<Stage, number>,
     wonCommission: won.reduce((sum, r) => sum + Number(r.commission_eur ?? 0), 0),
+    opportunityWeighted: opp.reduce((sum, r) => sum + Number(r.opportunity_weighted_eur ?? 0), 0),
   };
 }
 
@@ -276,42 +312,37 @@ export type TimelineEvent = Pick<
   | 'follow_up_at'
   | 'tile'
   | 'duration_s'
+  | 'meta'
 >;
 
 export async function fetchLeadEvents(leadKey: string): Promise<TimelineEvent[]> {
   return check(
     await supabase
       .from('events')
-      .select('id,kind,occurred_at,outcome,outcome_text,reason_text,note,follow_up_at,tile,duration_s')
+      .select('id,kind,occurred_at,outcome,outcome_text,reason_text,note,follow_up_at,tile,duration_s,meta')
       .eq('lead_key', leadKey)
       .order('occurred_at', { ascending: false })
       .limit(500),
   ) as TimelineEvent[];
 }
 
+const DEAL_COLS =
+  'id,client_id,opportunity_id,lead_name,lead_key,hubspot_record_id,brand,product_id,product_group,tier_name,qty,price_eur,commission_eur,won_at,note';
+
 export async function fetchLeadDeals(leadKey: string): Promise<DealRow[]> {
   return check(
-    await supabase
-      .from('deals')
-      .select('id,lead_name,lead_key,hubspot_record_id,brand,product_id,commission_eur,won_at,note')
-      .eq('lead_key', leadKey)
-      .order('won_at', { ascending: false }),
+    await supabase.from('deals').select(DEAL_COLS).eq('lead_key', leadKey).order('won_at', { ascending: false }),
   ) as DealRow[];
 }
 
-export interface NewDeal {
-  lead_name: string;
-  lead_key: string;
-  hubspot_record_id: string | null;
-  brand: string | null;
-  product_id: string;
-  commission_eur: number;
-  won_at?: string;
-  note: string | null;
-}
-
-export async function createDeal(d: NewDeal): Promise<void> {
-  check(await supabase.from('deals').insert({ ...d, won_at: d.won_at ?? new Date().toISOString() }));
+/** Deals won in an Amsterdam date range (one row per product line). */
+export function fetchDealsInRange(range: DateRange, brand: string | null): Promise<DealRow[]> {
+  const { fromIso, toIso } = rangeInstants(range);
+  return fetchAll<DealRow>((from, to) => {
+    let q = supabase.from('deals').select(DEAL_COLS).gte('won_at', fromIso).lt('won_at', toIso);
+    if (brand) q = q.eq('brand', brand);
+    return q.order('won_at', { ascending: false }).order('id').range(from, to);
+  });
 }
 
 export async function deleteDeal(id: string): Promise<void> {
@@ -353,21 +384,132 @@ export async function saveGoal(period: GoalPeriod, metric: GoalMetric, target: n
   }
 }
 
+const PRODUCT_COLS = 'id,name,product_group,tier,price_eur,commission_eur,sort,active';
+
+/** The catalog, ordered by group, then `sort`. */
 export async function fetchProducts(activeOnly = false): Promise<ProductRow[]> {
-  let q = supabase.from('products').select('id,name,commission_eur,active');
+  let q = supabase.from('products').select(PRODUCT_COLS);
   if (activeOnly) q = q.eq('active', true);
-  return check(await q.order('name')) as ProductRow[];
+  return check(
+    await q.order('product_group', { nullsFirst: false }).order('sort').order('name'),
+  ) as ProductRow[];
 }
 
-export async function createProduct(name: string, commission_eur: number): Promise<void> {
-  check(await supabase.from('products').insert({ name, commission_eur, active: true }));
+export interface NewProduct {
+  name: string;
+  product_group: string | null;
+  tier: string | null;
+  price_eur: number | null;
+  commission_eur: number;
+  sort: number;
+}
+
+export async function createProduct(p: NewProduct): Promise<void> {
+  check(await supabase.from('products').insert({ ...p, active: true }));
 }
 
 export async function updateProduct(
   id: string,
-  patch: Partial<Pick<ProductRow, 'name' | 'commission_eur' | 'active'>>,
+  patch: Partial<Pick<ProductRow, 'name' | 'product_group' | 'tier' | 'price_eur' | 'commission_eur' | 'active' | 'sort'>>,
 ): Promise<void> {
   check(await supabase.from('products').update(patch).eq('id', id));
+}
+
+/** Loads or refreshes the standard catalog for the signed-in user. Returns rows touched. */
+export async function seedCatalog(): Promise<number> {
+  return Number(check(await supabase.rpc('seed_catalog')) ?? 0);
+}
+
+// ---- Opportunities -----------------------------------------------------------------
+
+/** Open opportunities (not won / lost). Small set: the board filters it in the browser. */
+export function fetchOpenOpportunities(brand: string | null): Promise<OpportunityView[]> {
+  return fetchAll<OpportunityView>((from, to) => {
+    let q = supabase
+      .from('v_opportunities')
+      .select(OPP_COLS)
+      .in('stage', ['discussed', 'proposal', 'negotiation', 'verbal']);
+    if (brand) q = q.eq('brand', brand);
+    return q.order('expected_close', { ascending: true, nullsFirst: false }).order('lead_name').range(from, to);
+  });
+}
+
+/** Won / lost opportunities closed within an Amsterdam date range. */
+export function fetchClosedOpportunities(range: DateRange, brand: string | null): Promise<OpportunityView[]> {
+  const { fromIso, toIso } = rangeInstants(range);
+  return fetchAll<OpportunityView>((from, to) => {
+    let q = supabase
+      .from('v_opportunities')
+      .select(OPP_COLS)
+      .in('stage', ['won', 'lost'])
+      .gte('closed_at', fromIso)
+      .lt('closed_at', toIso);
+    if (brand) q = q.eq('brand', brand);
+    return q.order('closed_at', { ascending: false }).range(from, to);
+  });
+}
+
+export interface OpenPipelineSummary {
+  count: number;
+  total: number;
+  weighted: number;
+}
+
+export async function fetchOpenPipelineSummary(brand: string | null): Promise<OpenPipelineSummary> {
+  const rows = await fetchAll<{ commission_eur: number | null; weighted_commission_eur: number | null }>(
+    (from, to) => {
+      let q = supabase
+        .from('v_opportunities')
+        .select('commission_eur,weighted_commission_eur')
+        .in('stage', ['discussed', 'proposal', 'negotiation', 'verbal']);
+      if (brand) q = q.eq('brand', brand);
+      return q.range(from, to);
+    },
+  );
+  return {
+    count: rows.length,
+    total: rows.reduce((s, r) => s + Number(r.commission_eur ?? 0), 0),
+    weighted: rows.reduce((s, r) => s + Number(r.weighted_commission_eur ?? 0), 0),
+  };
+}
+
+/** The lead's opportunity with its lines, or null. */
+export async function fetchOpportunity(leadName: string): Promise<OpportunityWithLines | null> {
+  const data = check(await supabase.rpc('get_opportunity', { p_lead_name: leadName })) as
+    | OpportunityWithLines
+    | null;
+  if (!data) return null;
+  return {
+    ...data,
+    lines: (data.lines ?? []).map((l: OppLine) => ({
+      ...l,
+      qty: Number(l.qty),
+      price_eur: Number(l.price_eur),
+      commission_eur: Number(l.commission_eur),
+    })),
+  };
+}
+
+function newClientId(prefix: string): string {
+  const uuid =
+    typeof crypto !== 'undefined' && 'randomUUID' in crypto
+      ? crypto.randomUUID()
+      : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+  return `${prefix}:${uuid}`;
+}
+
+/** Creates or updates the lead's opportunity. Every save adds a timeline event. */
+export async function saveOpportunity(payload: SaveOpportunityPayload): Promise<string> {
+  return check(
+    await supabase.rpc('save_opportunity', { payload: { ...payload, client_id: newClientId('opp') } }),
+  ) as string;
+}
+
+/** Records a sale: one deal per line, opportunity set to won. Returns the number of deals written. */
+export async function recordSale(payload: Omit<RecordSalePayload, 'client_id'>): Promise<number> {
+  return Number(
+    check(await supabase.rpc('record_sale', { payload: { ...payload, client_id: newClientId('sale') } })) ?? 0,
+  );
 }
 
 export async function fetchBatches(): Promise<BatchRow[]> {
