@@ -1,8 +1,10 @@
 import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { Bar, CartesianGrid, ComposedChart, Legend, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { CallNextItem, fetchCallNext, fetchDaily, fetchDealsDaily, fetchGoals } from '../data/api';
-import type { GoalMetric, GoalRow, PipelineRow } from '../data/types';
+import { CallNextItem, fetchCallNext, fetchDaily, fetchDealsDaily, fetchGoals, fetchOpenPipelineSummary } from '../data/api';
+import type { GoalMetric, GoalRow, OpportunityView, PipelineRow } from '../data/types';
+import { OPP_STAGE_LABEL } from '../data/types';
+import { DealDrawer } from '../components/DealDrawer';
 import { outcomeLabel } from '../data/types';
 import { KpiCard, KpiGoal } from '../components/KpiCard';
 import { LeadDrawer } from '../components/LeadDrawer';
@@ -27,6 +29,10 @@ import {
 import { useAsync } from '../lib/useAsync';
 
 function reasonFor(item: CallNextItem): string {
+  if (item.kind === 'next_step') {
+    const o = item.opp;
+    return `${o.next_step || 'Next step'} · ${fmtDateTime(o.next_step_at)} · ${OPP_STAGE_LABEL[o.stage]}`;
+  }
   const l = item.lead;
   switch (item.kind) {
     case 'due':
@@ -42,7 +48,7 @@ function reasonFor(item: CallNextItem): string {
   }
 }
 
-function CallNext({ onOpen }: { onOpen: (l: PipelineRow) => void }) {
+function CallNext({ onOpen, onOpenDeal }: { onOpen: (l: PipelineRow) => void; onOpenDeal: (o: OpportunityView) => void }) {
   const { brand } = useFilters();
   const q = useAsync(() => fetchCallNext(brand), [brand]);
   return (
@@ -52,29 +58,74 @@ function CallNext({ onOpen }: { onOpen: (l: PipelineRow) => void }) {
       ) : q.error ? (
         <ErrorBox message={q.error} onRetry={q.reload} />
       ) : !q.data?.length ? (
-        <Empty>Nothing to call right now: no due follow-ups, new leads or open retries.</Empty>
+        <Empty>Nothing to call right now: no due next steps, follow-ups, new leads or open retries.</Empty>
       ) : (
         <ol className="call-list">
-          {q.data.map((item) => (
-            <li key={item.lead.lead_key} className={`call-item call-${item.kind}`}>
-              <div className="call-main">
-                <button type="button" className="link-button call-name" onClick={() => onOpen(item.lead)}>
-                  {item.lead.name}
-                </button>
-                {item.kind === 'overdue' && <span className="pill pill-bad">Overdue &gt; 2 days</span>}
-                {item.kind === 'due' && <span className="pill pill-warn">Due</span>}
-                <ScorePill score={item.lead.score10} />
-              </div>
-              <div className="call-reason">{reasonFor(item)}</div>
-              <div className="call-foot">
-                <span className="muted">{item.lead.brand ?? 'No brand'}</span>
-                <LeadLinks hubspotId={item.lead.hubspot_record_id} website={item.lead.website} name={item.lead.name} />
-              </div>
-            </li>
-          ))}
+          {q.data.map((item) =>
+            item.kind === 'next_step' ? (
+              <li key={`opp-${item.opp.id}`} className={`call-item ${item.overdue ? 'call-overdue' : 'call-due'}`}>
+                <div className="call-main">
+                  <button type="button" className="link-button call-name" onClick={() => onOpenDeal(item.opp)}>
+                    {item.opp.lead_name}
+                  </button>
+                  <span className={`pill ${item.overdue ? 'pill-bad' : 'pill-warn'}`}>
+                    {item.overdue ? 'Next step overdue' : 'Next step due'}
+                  </span>
+                  {item.opp.commission_eur ? (
+                    <span className="pill pill-good">{fmtEur(Number(item.opp.commission_eur))}</span>
+                  ) : null}
+                </div>
+                <div className="call-reason">{reasonFor(item)}</div>
+                <div className="call-foot">
+                  <span className="muted">{item.opp.brand ?? 'No brand'}</span>
+                  <LeadLinks hubspotId={item.opp.hubspot_record_id} website={null} name={item.opp.lead_name} />
+                </div>
+              </li>
+            ) : (
+              <li key={item.lead.lead_key} className={`call-item call-${item.kind}`}>
+                <div className="call-main">
+                  <button type="button" className="link-button call-name" onClick={() => onOpen(item.lead)}>
+                    {item.lead.name}
+                  </button>
+                  {item.kind === 'overdue' && <span className="pill pill-bad">Overdue &gt; 2 days</span>}
+                  {item.kind === 'due' && <span className="pill pill-warn">Due</span>}
+                  <ScorePill score={item.lead.score10} />
+                </div>
+                <div className="call-reason">{reasonFor(item)}</div>
+                <div className="call-foot">
+                  <span className="muted">{item.lead.brand ?? 'No brand'}</span>
+                  <LeadLinks hubspotId={item.lead.hubspot_record_id} website={item.lead.website} name={item.lead.name} />
+                </div>
+              </li>
+            ),
+          )}
         </ol>
       )}
     </Card>
+  );
+}
+
+function OpenPipelineCard() {
+  const { brand } = useFilters();
+  const navigate = useNavigate();
+  const q = useAsync(() => fetchOpenPipelineSummary(brand), [brand]);
+  return (
+    <button type="button" className="card kpi kpi-slim kpi-link" onClick={() => navigate('/opportunities')} aria-label="Open pipeline: go to opportunities">
+      <span className="kpi-label">Open pipeline</span>
+      {q.loading && !q.data ? (
+        <span className="skeleton skeleton-line" style={{ width: '70%' }} />
+      ) : q.error ? (
+        <span className="goal-bad small">{q.error}</span>
+      ) : (
+        <>
+          <span className="kpi-value num">{fmtEur(q.data?.weighted)}</span>
+          <span className="kpi-sub">weighted</span>
+          <span className="kpi-avg">
+            {fmtEur(q.data?.total)} total · {fmtInt(q.data?.count)} {q.data?.count === 1 ? 'deal' : 'deals'}
+          </span>
+        </>
+      )}
+    </button>
   );
 }
 
@@ -88,6 +139,7 @@ const WEEK_ROWS: { key: keyof Totals; label: string }[] = [
 export function TodayPage() {
   const { brand, period } = useFilters();
   const [open, setOpen] = useState<PipelineRow | null>(null);
+  const [openDeal, setOpenDeal] = useState<OpportunityView | null>(null);
   const [callKey, setCallKey] = useState(0);
 
   const today = amsDate();
@@ -177,7 +229,7 @@ export function TodayPage() {
           average={avgLine('mails_sent', fmtDec)}
         />
         <KpiCard
-          label="Commission"
+          label="Earned"
           loading={loading}
           value={t?.commission_eur ?? 0}
           display={fmtEur(t?.commission_eur)}
@@ -193,10 +245,11 @@ export function TodayPage() {
           }
           average={avgLine('commission_eur', (n) => fmtEur(n))}
         />
+        <OpenPipelineCard />
       </div>
 
       <div className="two-col">
-        <CallNext key={callKey} onOpen={setOpen} />
+        <CallNext key={callKey} onOpen={setOpen} onOpenDeal={setOpenDeal} />
         <Card title="Activity" action={<Link to="/insights">Insights</Link>}>
           {loading ? (
             <Loading height={240} />
@@ -248,6 +301,15 @@ export function TodayPage() {
         </Card>
       </div>
 
+      {openDeal && (
+        <DealDrawer
+          leadName={openDeal.lead_name}
+          brand={openDeal.brand}
+          hubspotId={openDeal.hubspot_record_id}
+          onClose={() => setOpenDeal(null)}
+          onChanged={() => setCallKey((k) => k + 1)}
+        />
+      )}
       {open && (
         <LeadDrawer lead={open} onClose={() => setOpen(null)} onChanged={() => setCallKey((k) => k + 1)} />
       )}
