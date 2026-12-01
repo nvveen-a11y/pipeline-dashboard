@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { ReadBlock } from './ReadBlock';
+import { PriorityBlock } from './PriorityBlock';
 import { deleteDeal, errorMessage, fetchLeadDeals, fetchOpportunity } from '../data/api';
 import type { PipelineRow } from '../data/types';
 import { OPP_STAGE_LABEL } from '../data/types';
@@ -132,6 +133,9 @@ export function LeadDrawer({
                 <ScorePill score={lead.effective_score10 ?? lead.score10} mine={lead.my_score10 != null} batchScore={lead.score10} />
                 {lead.label && <span className="pill pill-muted">{lead.label}</span>}
               </div>
+              <div className="drawer-contact">
+                <LeadLinks hubspotId={lead.hubspot_record_id} website={null} name={lead.name} phone={lead.phone} />
+              </div>
             </div>
             <button ref={closeRef} type="button" className="btn btn-ghost btn-small" onClick={onClose} aria-label="Close lead details">
               Close
@@ -139,6 +143,11 @@ export function LeadDrawer({
           </div>
 
           <section className="drawer-section drawer-section-first">
+            <h3>Priority</h3>
+            <PriorityBlock leadName={lead.name} leadKey={lead.lead_key} onChanged={onChanged} />
+          </section>
+
+          <section className="drawer-section">
             <h3>Deal</h3>
             <DealBlock key={version} leadName={lead.name} onOpen={() => setDealOpen(true)} />
           </section>

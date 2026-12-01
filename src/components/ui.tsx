@@ -119,16 +119,25 @@ export function LeadLinks({
   hubspotId,
   website,
   name,
+  phone,
 }: {
   hubspotId: string | null;
   website: string | null;
   name: string;
+  phone?: string | null;
 }) {
   const hs = hubspotUrl(hubspotId);
   const site = websiteUrl(website);
-  if (!hs && !site) return null;
+  if (!hs && !site && !phone) return null;
+  // Links sit inside clickable rows: don't let a click also open the drawer.
+  const stop = (e: React.MouseEvent | React.KeyboardEvent) => e.stopPropagation();
   return (
-    <span className="lead-links">
+    <span className="lead-links" onClick={stop} onKeyDown={stop}>
+      {phone && (
+        <a href={`tel:${phone.replace(/[^+\d]/g, '')}`} className="phone-link" aria-label={`Call ${name}: ${phone}`}>
+          {phone}
+        </a>
+      )}
       {hs && (
         <a href={hs} target="_blank" rel="noopener noreferrer" aria-label={`Open ${name} in HubSpot (new tab)`}>
           HubSpot
