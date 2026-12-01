@@ -1,7 +1,17 @@
+import { displayBrand } from '../data/types';
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Bar, CartesianGrid, ComposedChart, Legend, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { CallNextItem, fetchCallNext, fetchDaily, fetchDealsDaily, fetchGoals, fetchOpenPipelineSummary } from '../data/api';
+import {
+  CallNextItem,
+  fetchCallNext,
+  fetchDaily,
+  fetchDealsDaily,
+  fetchGoals,
+  fetchMoneySummary,
+  fetchMoneyTop,
+  fetchOpenPipelineSummary,
+} from '../data/api';
 import type { GoalMetric, GoalRow, OpportunityView, PipelineRow } from '../data/types';
 import { OPP_STAGE_LABEL } from '../data/types';
 import { DealDrawer } from '../components/DealDrawer';
@@ -11,7 +21,7 @@ import { LeadDrawer } from '../components/LeadDrawer';
 import { Card, Empty, ErrorBox, LeadLinks, Loading, ScorePill } from '../components/ui';
 import { C } from '../lib/colors';
 import { useFilters } from '../lib/filters';
-import { fmtDateTime, fmtDayShort, fmtDec, fmtEur, fmtInt, fmtPct } from '../lib/format';
+import { fmtDate, fmtDateTime, fmtDayShort, fmtDec, fmtEur, fmtInt, fmtPct } from '../lib/format';
 import { dailySeries, goalStatus, Totals, totals, workingDayAverages } from '../lib/metrics';
 import {
   addDays,
@@ -77,7 +87,7 @@ function CallNext({ onOpen, onOpenDeal }: { onOpen: (l: PipelineRow) => void; on
                 </div>
                 <div className="call-reason">{reasonFor(item)}</div>
                 <div className="call-foot">
-                  <span className="muted">{item.opp.brand ?? 'No brand'}</span>
+                  <span className="muted">{displayBrand(item.opp.brand) ?? 'No brand'}</span>
                   <LeadLinks hubspotId={item.opp.hubspot_record_id} website={null} name={item.opp.lead_name} />
                 </div>
               </li>
@@ -89,11 +99,11 @@ function CallNext({ onOpen, onOpenDeal }: { onOpen: (l: PipelineRow) => void; on
                   </button>
                   {item.kind === 'overdue' && <span className="pill pill-bad">Overdue &gt; 2 days</span>}
                   {item.kind === 'due' && <span className="pill pill-warn">Due</span>}
-                  <ScorePill score={item.lead.score10} />
+                  <ScorePill score={item.lead.effective_score10 ?? item.lead.score10} mine={item.lead.my_score10 != null} batchScore={item.lead.score10} />
                 </div>
                 <div className="call-reason">{reasonFor(item)}</div>
                 <div className="call-foot">
-                  <span className="muted">{item.lead.brand ?? 'No brand'}</span>
+                  <span className="muted">{displayBrand(item.lead.brand) ?? 'No brand'}</span>
                   <LeadLinks hubspotId={item.lead.hubspot_record_id} website={item.lead.website} name={item.lead.name} />
                 </div>
               </li>
@@ -126,6 +136,56 @@ function OpenPipelineCard() {
         </>
       )}
     </button>
+  );
+}
+
+function ClosingThisWeek({ onOpen, reloadKey }: { onOpen: (l: PipelineRow) => void; reloadKey: number }) {
+  const { brand } = useFilters();
+  const q = useAsync(() => Promise.all([fetchMoneyTop(brand, 5), fetchMoneySummary(brand)]), [brand, reloadKey]);
+  const [rows, sum] = q.data ?? [[], null];
+  return (
+    <Card
+      className="closing-card"
+      title={
+        <>
+          Closing this week
+          {sum && <span className="muted"> · {fmtEur(sum.weighted)} weighted</span>}
+        </>
+      }
+      action={<Link to="/pipeline?list=money">{sum ? `All ${fmtInt(sum.count)}` : 'All'}</Link>}
+    >
+      {q.loading && !q.data ? (
+        <Loading lines={3} />
+      ) : q.error ? (
+        <ErrorBox message={q.error} onRetry={q.reload} />
+      ) : !rows.length ? (
+        <Empty>No deals expected to close this week: set an expected close date or a next step on an opportunity.</Empty>
+      ) : (
+        <ul className="closing-list">
+          {rows.map((r) => (
+            <li key={r.lead_key}>
+              <button type="button" className="closing-row" onClick={() => onOpen(r)}>
+                <span className="closing-name">
+                  <strong>{r.name}</strong>
+                  <span className="muted small">
+                    {r.opportunity_stage ? OPP_STAGE_LABEL[r.opportunity_stage] : ''}
+                    {r.opportunity_probability != null ? ` · ${r.opportunity_probability} %` : ''}
+                    {r.opportunity_products ? ` · ${r.opportunity_products}` : ''}
+                  </span>
+                </span>
+                <span className={`small ${r.opportunity_expected_close && r.opportunity_expected_close < amsDate() ? 'overdue-text' : 'muted'}`}>
+                  {r.opportunity_expected_close ? `Close ${fmtDate(r.opportunity_expected_close)}` : r.opportunity_next_step || ''}
+                </span>
+                <span className="num closing-money">
+                  <strong className="money">{fmtEur(Number(r.opportunity_commission_eur ?? 0))}</strong>
+                  <span className="muted small"> · {fmtEur(Number(r.opportunity_weighted_eur ?? 0))} weighted</span>
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
   );
 }
 
@@ -247,6 +307,8 @@ export function TodayPage() {
         />
         <OpenPipelineCard />
       </div>
+
+      <ClosingThisWeek onOpen={setOpen} reloadKey={callKey} />
 
       <div className="two-col">
         <CallNext key={callKey} onOpen={setOpen} onOpenDeal={setOpenDeal} />

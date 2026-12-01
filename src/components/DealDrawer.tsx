@@ -1,3 +1,4 @@
+import { displayBrand } from '../data/types';
 import { FormEvent, useEffect, useMemo, useState } from 'react';
 import { errorMessage, fetchOpportunity, fetchProducts, hubspotUrl, recordSale, saveOpportunity } from '../data/api';
 import type { OppLine, OppStage, OpportunityWithLines, ProductRow } from '../data/types';
@@ -206,7 +207,7 @@ export function DealDrawer({ leadName, brand, hubspotId, onClose, onChanged, onB
               <p className="eyebrow">{isNew ? 'New opportunity' : 'Opportunity'}</p>
               <h2 id="deal-title">{form.leadName || 'New opportunity'}</h2>
               <div className="drawer-meta">
-                {effBrand && <span>{effBrand}</span>}
+                {effBrand && <span>{displayBrand(effBrand)}</span>}
                 {hs && (
                   <a href={hs} target="_blank" rel="noopener noreferrer">
                     HubSpot

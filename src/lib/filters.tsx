@@ -1,6 +1,7 @@
 import { createContext, ReactNode, useCallback, useContext, useState } from 'react';
 import { fetchBrands } from '../data/api';
 import { PeriodKey } from './time';
+import { displayBrand, NO_BRAND } from '../data/types';
 import { useAsync } from './useAsync';
 
 const BRAND_KEY = 'oe-pipeline.brand';
@@ -39,7 +40,10 @@ const isPeriod = (v: string | null): v is PeriodKey =>
   v === 'today' || v === 'week' || v === 'month' || v === 'last30';
 
 export function FiltersProvider({ children }: { children: ReactNode }) {
-  const [brand, setBrandState] = useState<string | null>(() => read(BRAND_KEY));
+  const [brand, setBrandState] = useState<string | null>(() => {
+    const b = read(BRAND_KEY);
+    return b === NO_BRAND ? b : displayBrand(b);
+  });
   const [period, setPeriodState] = useState<PeriodKey>(() => {
     const p = read(PERIOD_KEY);
     return isPeriod(p) ? p : 'today';
@@ -56,7 +60,7 @@ export function FiltersProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const list = brands.data ?? [];
-  const allBrands = brand && !list.includes(brand) ? [...list, brand] : list;
+  const allBrands = brand && brand !== NO_BRAND && !list.includes(brand) ? [...list, brand] : list;
 
   return (
     <Ctx.Provider

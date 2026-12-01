@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { fetchDealsInRange, fetchGoals, fetchProducts, PAGE_SIZE } from '../data/api';
 import type { DealRow, ProductRow } from '../data/types';
+import { displayBrand } from '../data/types';
 import { Card, Empty, ErrorBox, Loading, Pagination, Progress } from '../components/ui';
 import { C } from '../lib/colors';
 import { useFilters } from '../lib/filters';
@@ -89,7 +90,7 @@ export function EarnedPage() {
       prevTotal,
       goal: goal ? Number(goal.target) : null,
       byGroup: byKey(deals, (d) => d.product_group || (d.product_id && pmap.get(d.product_id)?.product_group) || 'Other'),
-      byBrand: byKey(deals, (d) => d.brand || 'No brand'),
+      byBrand: byKey(deals, (d) => displayBrand(d.brand) || 'No brand'),
     };
   }, [q.data]);
 
@@ -218,7 +219,7 @@ export function EarnedPage() {
                       <td className="nowrap">{fmtDate(d.won_at)}</td>
                       <td className="cell-name">
                         {d.lead_name}
-                        {d.brand && <div className="cell-sub">{d.brand}</div>}
+                        {d.brand && <div className="cell-sub">{displayBrand(d.brand)}</div>}
                       </td>
                       <td>{productName(d, calc.pmap)}</td>
                       <td className="num">{fmtInt(d.qty ?? 1)}</td>

@@ -37,14 +37,15 @@ function TimelineItem({ e }: { e: TimelineEvent }) {
   } else if (e.kind === 'opportunity') {
     const m = metaObj(e.meta);
     const stage = typeof m.stage === 'string' ? OPP_STAGE_LABEL[m.stage as OppStage] ?? m.stage : null;
-    const prob = m.probability != null && m.probability !== '' ? ` · ${m.probability} %` : '';
-    title = `Opportunity${stage ? ` · ${stage}` : ''}${prob}`;
+    const prob = m.probability != null && m.probability !== '' ? ` (${m.probability} %)` : '';
+    title = `Opportunity${stage ? ` · ${stage}${prob}` : prob}`;
     tone = 'opp';
   } else if (e.kind === 'sale') {
     title = lines ? `Sale · ${fmtEur(lines.commission)} commission` : 'Sale';
     tone = 'good';
   } else {
     title = outcomeLabel(e.outcome, e.outcome_text);
+    if (!title || title === '–') title = e.tile || 'Logged';
     if (e.outcome === 'successful_sale') tone = 'good';
     if (e.outcome === 'not_interested') tone = 'bad';
   }

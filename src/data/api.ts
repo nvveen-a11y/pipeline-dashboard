@@ -209,7 +209,7 @@ export async function fetchCallNext(brand: string | null, limit = 15): Promise<C
       .lte('next_follow_up_at', nowIso)
       .order('next_follow_up_at', { ascending: true })
       .limit(limit),
-    base().eq('stage', 'new').order('score10', { ascending: false, nullsFirst: false }).limit(limit),
+    base().eq('stage', 'new').order('effective_score10', { ascending: false, nullsFirst: false }).limit(limit),
     base()
       .eq('stage', 'attempted')
       .lt('attempts', 6)
@@ -437,6 +437,15 @@ export async function fetchQuickListCounts(brand: string | null, search: string)
     }),
   );
   return Object.fromEntries(keys.map((k, i) => [k ?? 'all', counts[i]])) as Record<QuickList | 'all', number>;
+}
+
+/** The first `limit` rows of "Money this week", in list order. */
+export async function fetchMoneyTop(brand: string | null, limit = 5): Promise<PipelineRow[]> {
+  let q = supabase.from('v_pipeline').select(PIPELINE_COLS);
+  q = withBrand(q, brand);
+  q = withList(q, 'money', listMoments());
+  q = withListOrder(q, 'money');
+  return check(await q.limit(limit)) as unknown as PipelineRow[];
 }
 
 export interface MoneySummary {

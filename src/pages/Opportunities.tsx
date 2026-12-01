@@ -1,3 +1,4 @@
+import { displayBrand } from '../data/types';
 import { DragEvent, KeyboardEvent, useEffect, useMemo, useState } from 'react';
 import { errorMessage, fetchClosedOpportunities, fetchOpenOpportunities, saveOpportunity } from '../data/api';
 import type { OppStage, OpportunityView } from '../data/types';
@@ -54,7 +55,7 @@ function OppCard({
         <strong>{o.lead_name}</strong>
         <span className="muted small num">{o.probability} %</span>
       </div>
-      {o.brand && <div className="muted small">{o.brand}</div>}
+      {o.brand && <div className="muted small">{displayBrand(o.brand)}</div>}
       {o.products && <div className="opp-products small">{o.products}</div>}
       <div className="opp-money">
         <strong className="money num">{fmtEur(Number(o.commission_eur ?? 0))}</strong>

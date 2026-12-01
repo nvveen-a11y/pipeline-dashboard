@@ -3,6 +3,7 @@ import { signOut } from '../data/api';
 import { useFilters } from '../lib/filters';
 import { useSession } from '../lib/session';
 import { PERIODS } from '../lib/time';
+import { NO_BRAND } from '../data/types';
 
 const NAV = [
   { to: '/', label: 'Today', end: true },
@@ -49,6 +50,7 @@ export function Header() {
                 {b}
               </option>
             ))}
+            <option value={NO_BRAND}>No brand</option>
           </select>
         </label>
         <div className="segmented" role="radiogroup" aria-label="Period">
