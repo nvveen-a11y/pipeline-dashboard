@@ -22,8 +22,9 @@ import type {
   ProductRow,
   Stage,
 } from './types';
-import { STAGES } from './types';
-import { DateRange, rangeInstants } from '../lib/time';
+import { brandValues, NO_BRAND, orderBrands, STAGES } from './types';
+import type { LeadRead, LeadReadPayload, QuickList } from './types';
+import { addDays, amsDate, DateRange, rangeInstants, startOfDayInstant, startOfWeek } from '../lib/time';
 
 export const HUBSPOT_PORTAL_ID = '148276904';
 export const PAGE_SIZE = 50;
@@ -87,6 +88,17 @@ function inList(values: string[]): string {
   return `(${values.map((v) => `"${v.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`).join(',')})`;
 }
 
+/**
+ * Applies the global brand filter. "Online Essentials EU" also matches the older
+ * values Telenet and OE Belgium; NO_BRAND matches leads without a brand.
+ */
+type BrandFilterable = { in(c: string, v: string[]): unknown; is(c: string, v: null): unknown };
+function withBrand<T>(q: T, brand: string | null): T {
+  if (!brand) return q;
+  const f = q as unknown as BrandFilterable;
+  return (brand === NO_BRAND ? f.is('brand', null) : f.in('brand', brandValues(brand))) as T;
+}
+
 // ---- Auth --------------------------------------------------------------------
 
 export async function getSession(): Promise<Session | null> {
@@ -129,9 +141,10 @@ async function distinctBrands(source: string): Promise<string[]> {
   return found;
 }
 
+/** Online Essentials EU and Cylex NL first, then other brands found (legacy names folded in). */
 export async function fetchBrands(): Promise<string[]> {
   const [a, b] = await Promise.all([distinctBrands('v_pipeline'), distinctBrands('v_daily')]);
-  return [...new Set([...a, ...b])].sort((x, y) => x.localeCompare(y, 'nl'));
+  return orderBrands([...a, ...b]);
 }
 
 // ---- Daily activity ------------------------------------------------------------
@@ -142,7 +155,7 @@ const DAILY_COLS =
 export function fetchDaily(range: DateRange, brand: string | null): Promise<DailyRow[]> {
   return fetchAll<DailyRow>((from, to) => {
     let q = supabase.from('v_daily').select(DAILY_COLS).gte('day', range.from).lte('day', range.to);
-    if (brand) q = q.eq('brand', brand);
+    q = withBrand(q, brand);
     return q.order('day').order('brand').range(from, to);
   });
 }
@@ -154,7 +167,7 @@ export function fetchDealsDaily(range: DateRange, brand: string | null): Promise
       .select('day,brand,deals,commission_eur')
       .gte('day', range.from)
       .lte('day', range.to);
-    if (brand) q = q.eq('brand', brand);
+    q = withBrand(q, brand);
     return q.order('day').order('brand').range(from, to);
   });
 }
@@ -162,7 +175,7 @@ export function fetchDealsDaily(range: DateRange, brand: string | null): Promise
 // ---- Pipeline ------------------------------------------------------------------
 
 const PIPELINE_COLS =
-  'name,lead_key,batch,phone,website,locality,score10,tier,label,angle,discard,hubspot_record_id,attempts,logs,first_activity_at,last_activity_at,last_outcome,last_outcome_text,last_reason_text,next_follow_up_at,last_note,talk_seconds,brand,won_at,commission_eur,stage,opportunity_stage,opportunity_probability,opportunity_commission_eur,opportunity_weighted_eur,opportunity_expected_close';
+  'name,lead_key,batch,phone,website,locality,score10,tier,label,angle,discard,hubspot_record_id,attempts,logs,first_activity_at,last_activity_at,last_outcome,last_outcome_text,last_reason_text,next_follow_up_at,last_note,talk_seconds,brand,won_at,commission_eur,stage,opportunity_stage,opportunity_probability,opportunity_commission_eur,opportunity_weighted_eur,opportunity_expected_close,my_score10,my_note,effective_score10,my_updated_at,opportunity_products,opportunity_value_eur,opportunity_next_step,opportunity_next_step_at,opportunity_updated_at';
 
 const OPP_COLS =
   'id,lead_name,lead_key,hubspot_record_id,brand,stage,probability,expected_close,next_step,next_step_at,note,lost_reason,created_at,updated_at,closed_at,lines,products,value_eur,commission_eur,weighted_commission_eur';
@@ -184,11 +197,11 @@ export async function fetchCallNext(brand: string | null, limit = 15): Promise<C
     .lte('next_step_at', nowIso)
     .order('next_step_at', { ascending: true })
     .limit(limit);
-  if (brand) oq = oq.eq('brand', brand);
+  oq = withBrand(oq, brand);
   const oppsDue = oq;
   const base = () => {
     const q = supabase.from('v_pipeline').select(PIPELINE_COLS);
-    return brand ? q.eq('brand', brand) : q;
+    return withBrand(q, brand);
   };
   const [due, fresh, retry] = await Promise.all([
     base()
@@ -234,19 +247,19 @@ export interface StageSummary {
 export async function fetchStageSummary(brand: string | null): Promise<StageSummary> {
   const countFor = async (stage: Stage) => {
     let q = supabase.from('v_pipeline').select('lead_key', { count: 'exact', head: true }).eq('stage', stage);
-    if (brand) q = q.eq('brand', brand);
+    q = withBrand(q, brand);
     const res = await q;
     if (res.error) throw new Error(res.error.message);
     return res.count ?? 0;
   };
   const wonRows = fetchAll<{ commission_eur: number | null }>((from, to) => {
     let q = supabase.from('v_pipeline').select('commission_eur').eq('stage', 'won');
-    if (brand) q = q.eq('brand', brand);
+    q = withBrand(q, brand);
     return q.range(from, to);
   });
   const oppRows = fetchAll<{ opportunity_weighted_eur: number | null }>((from, to) => {
     let q = supabase.from('v_pipeline').select('opportunity_weighted_eur').eq('stage', 'opportunity');
-    if (brand) q = q.eq('brand', brand);
+    q = withBrand(q, brand);
     return q.range(from, to);
   });
   const [counts, won, opp] = await Promise.all([Promise.all(STAGES.map(countFor)), wonRows, oppRows]);
@@ -261,7 +274,8 @@ export type PipelineSortKey =
   | 'name'
   | 'brand'
   | 'stage'
-  | 'score10'
+  | 'effective_score10'
+  | 'opportunity_commission_eur'
   | 'attempts'
   | 'last_outcome'
   | 'next_follow_up_at'
@@ -271,24 +285,194 @@ export type PipelineSortKey =
 export interface PipelineQuery {
   brand: string | null;
   stage: Stage | null;
+  list: QuickList | null;
   search: string;
-  sort: PipelineSortKey;
+  /** null = the quick list's own order (or last activity, newest first). */
+  sort: PipelineSortKey | null;
   ascending: boolean;
   page: number; // 0-based
 }
 
+const OPEN_OPP = '(discussed,proposal,negotiation,verbal)';
+
+interface ListMoments {
+  startOfToday: string;
+  endOfToday: string;
+  now: string;
+  weekEnd: string; // 'YYYY-MM-DD' (Sunday)
+  weekEndInstant: string;
+  sevenDaysAgo: string;
+  twoDaysAgo: string;
+}
+
+function listMoments(): ListMoments {
+  const today = amsDate();
+  const sunday = addDays(startOfWeek(today), 6);
+  return {
+    startOfToday: startOfDayInstant(today).toISOString(),
+    endOfToday: startOfDayInstant(addDays(today, 1)).toISOString(),
+    now: new Date().toISOString(),
+    weekEnd: sunday,
+    weekEndInstant: startOfDayInstant(addDays(sunday, 1)).toISOString(),
+    sevenDaysAgo: new Date(Date.now() - 7 * 86400_000).toISOString(),
+    twoDaysAgo: new Date(Date.now() - 2 * 86400_000).toISOString(),
+  };
+}
+
+type ListFilterable = {
+  gte(c: string, v: unknown): ListFilterable;
+  in(c: string, v: string[]): ListFilterable;
+  or(f: string): ListFilterable;
+  not(c: string, op: string, v: unknown): ListFilterable;
+  order(c: string, o: { ascending: boolean; nullsFirst?: boolean }): ListFilterable;
+};
+
+/** The filter of a quick list, all in Supabase so each list is one query. */
+function withList<T>(q: T, list: QuickList | null, m: ListMoments): T {
+  if (!list) return q;
+  const f = q as unknown as ListFilterable;
+  switch (list) {
+    case 'hot':
+      return f
+        .gte('effective_score10', 7)
+        .in('stage', ['new', 'attempted', 'follow_up', 'opportunity'])
+        .or(`last_activity_at.is.null,last_activity_at.lt.${m.startOfToday}`) as T;
+    case 'money':
+      // Expected to close or next step this week, or already overdue.
+      return f
+        .in('opportunity_stage', ['discussed', 'proposal', 'negotiation', 'verbal'])
+        .or(`opportunity_expected_close.lte.${m.weekEnd},opportunity_next_step_at.lt.${m.weekEndInstant}`) as T;
+    case 'due':
+      return f.or(
+        `and(stage.eq.follow_up,next_follow_up_at.lt.${m.endOfToday}),and(opportunity_stage.in.${OPEN_OPP},opportunity_next_step_at.lt.${m.endOfToday})`,
+      ) as T;
+    case 'cold':
+      return f.or(
+        `and(opportunity_stage.in.${OPEN_OPP},opportunity_updated_at.lt.${m.sevenDaysAgo}),and(stage.eq.follow_up,next_follow_up_at.lt.${m.twoDaysAgo})`,
+      ) as T;
+    case 'picks':
+      return f.not('my_score10', 'is', null) as T;
+  }
+}
+
+function withListOrder<T>(q: T, list: QuickList | null): T {
+  const f = q as unknown as ListFilterable;
+  switch (list) {
+    case 'hot':
+      return f
+        .order('effective_score10', { ascending: false, nullsFirst: false })
+        .order('opportunity_weighted_eur', { ascending: false, nullsFirst: false })
+        .order('last_activity_at', { ascending: true, nullsFirst: true }) as T;
+    case 'money':
+      return f.order('opportunity_weighted_eur', { ascending: false, nullsFirst: false }) as T;
+    case 'cold':
+      return f
+        .order('opportunity_updated_at', { ascending: true, nullsFirst: false })
+        .order('next_follow_up_at', { ascending: true, nullsFirst: false }) as T;
+    case 'picks':
+      return f.order('my_score10', { ascending: false }).order('name', { ascending: true }) as T;
+    default:
+      return f.order('last_activity_at', { ascending: false, nullsFirst: false }) as T;
+  }
+}
+
+function escapeLike(term: string): string {
+  return term.replace(/[\\%_]/g, (c) => `\\${c}`);
+}
+
+/** When something is due for a row: the earlier of its follow-up and its opportunity next step. */
+export function dueAt(r: Pick<PipelineRow, 'stage' | 'next_follow_up_at' | 'opportunity_stage' | 'opportunity_next_step_at'>): string | null {
+  const a = r.stage === 'follow_up' ? r.next_follow_up_at : null;
+  const b =
+    r.opportunity_stage && !['won', 'lost'].includes(r.opportunity_stage) ? r.opportunity_next_step_at : null;
+  if (a && b) return a < b ? a : b;
+  return a ?? b;
+}
+
 export async function fetchPipelinePage(p: PipelineQuery): Promise<{ rows: PipelineRow[]; total: number }> {
-  let q = supabase.from('v_pipeline').select(PIPELINE_COLS, { count: 'exact' });
-  if (p.brand) q = q.eq('brand', p.brand);
-  if (p.stage) q = q.eq('stage', p.stage);
-  const term = p.search.trim();
-  if (term) q = q.ilike('name', `%${term.replace(/[\\%_]/g, (c) => `\\${c}`)}%`);
-  q = q.order(p.sort, { ascending: p.ascending, nullsFirst: false });
-  if (p.sort !== 'name') q = q.order('name', { ascending: true });
+  const m = listMoments();
+  const build = () => {
+    let q = supabase.from('v_pipeline').select(PIPELINE_COLS, { count: 'exact' });
+    q = withBrand(q, p.brand);
+    if (p.stage) q = q.eq('stage', p.stage);
+    q = withList(q, p.list, m);
+    const term = p.search.trim();
+    if (term) q = q.ilike('name', `%${escapeLike(term)}%`);
+    return q;
+  };
+
+  // "Due today" mixes two dates; order by the earlier one, so fetch the (small) list whole.
+  if (p.list === 'due' && !p.sort) {
+    const all = await fetchAll<PipelineRow>((from, to) => build().order('name').range(from, to));
+    all.sort((a, b) => (dueAt(a) ?? '').localeCompare(dueAt(b) ?? '') || a.name.localeCompare(b.name));
+    return { rows: all.slice(p.page * PAGE_SIZE, (p.page + 1) * PAGE_SIZE), total: all.length };
+  }
+
+  let q = build();
+  if (p.sort) {
+    q = q.order(p.sort, { ascending: p.ascending, nullsFirst: false });
+    if (p.sort !== 'name') q = q.order('name', { ascending: true });
+  } else {
+    q = withListOrder(q, p.list);
+  }
   const from = p.page * PAGE_SIZE;
   const res = await q.range(from, from + PAGE_SIZE - 1);
   if (res.error) throw new Error(res.error.message);
   return { rows: (res.data ?? []) as unknown as PipelineRow[], total: res.count ?? 0 };
+}
+
+/** Count per quick list (same filters as the lists, plus brand and search). */
+export async function fetchQuickListCounts(brand: string | null, search: string): Promise<Record<QuickList | 'all', number>> {
+  const m = listMoments();
+  const keys: (QuickList | null)[] = [null, 'hot', 'money', 'due', 'cold', 'picks'];
+  const counts = await Promise.all(
+    keys.map(async (list) => {
+      let q = supabase.from('v_pipeline').select('lead_key', { count: 'exact', head: true });
+      q = withBrand(q, brand);
+      q = withList(q, list, m);
+      if (search.trim()) q = q.ilike('name', `%${escapeLike(search.trim())}%`);
+      const res = await q;
+      if (res.error) throw new Error(res.error.message);
+      return res.count ?? 0;
+    }),
+  );
+  return Object.fromEntries(keys.map((k, i) => [k ?? 'all', counts[i]])) as Record<QuickList | 'all', number>;
+}
+
+export interface MoneySummary {
+  count: number;
+  commission: number;
+  weighted: number;
+}
+
+/** Totals for "Money this week" (one query, two columns). */
+export async function fetchMoneySummary(brand: string | null, search = ''): Promise<MoneySummary> {
+  const m = listMoments();
+  const rows = await fetchAll<{ opportunity_commission_eur: number | null; opportunity_weighted_eur: number | null }>(
+    (from, to) => {
+      let q = supabase.from('v_pipeline').select('opportunity_commission_eur,opportunity_weighted_eur');
+      q = withBrand(q, brand);
+      q = withList(q, 'money', m);
+      if (search.trim()) q = q.ilike('name', `%${escapeLike(search.trim())}%`);
+      return q.range(from, to);
+    },
+  );
+  return {
+    count: rows.length,
+    commission: rows.reduce((s, r) => s + Number(r.opportunity_commission_eur ?? 0), 0),
+    weighted: rows.reduce((s, r) => s + Number(r.opportunity_weighted_eur ?? 0), 0),
+  };
+}
+
+// ---- Your read -----------------------------------------------------------------
+
+/** Saves the user's own read; only the keys present in the payload change. */
+export async function setLeadRead(payload: LeadReadPayload): Promise<LeadRead> {
+  return check(await supabase.rpc('set_lead_read', { payload })) as LeadRead;
+}
+
+export async function fetchLeadRead(leadName: string): Promise<LeadRead | null> {
+  return (check(await supabase.rpc('get_lead', { p_lead_name: leadName })) as LeadRead | null) ?? null;
 }
 
 export async function fetchLead(leadKey: string): Promise<PipelineRow | null> {
@@ -340,7 +524,7 @@ export function fetchDealsInRange(range: DateRange, brand: string | null): Promi
   const { fromIso, toIso } = rangeInstants(range);
   return fetchAll<DealRow>((from, to) => {
     let q = supabase.from('deals').select(DEAL_COLS).gte('won_at', fromIso).lt('won_at', toIso);
-    if (brand) q = q.eq('brand', brand);
+    q = withBrand(q, brand);
     return q.order('won_at', { ascending: false }).order('id').range(from, to);
   });
 }
@@ -363,7 +547,7 @@ export function fetchInsightEvents(range: DateRange, brand: string | null): Prom
       .in('kind', ['call_start', 'outcome'])
       .gte('occurred_at', fromIso)
       .lt('occurred_at', toIso);
-    if (brand) q = q.eq('brand', brand);
+    q = withBrand(q, brand);
     return q.order('occurred_at').range(from, to);
   });
 }
@@ -429,7 +613,7 @@ export function fetchOpenOpportunities(brand: string | null): Promise<Opportunit
       .from('v_opportunities')
       .select(OPP_COLS)
       .in('stage', ['discussed', 'proposal', 'negotiation', 'verbal']);
-    if (brand) q = q.eq('brand', brand);
+    q = withBrand(q, brand);
     return q.order('expected_close', { ascending: true, nullsFirst: false }).order('lead_name').range(from, to);
   });
 }
@@ -444,7 +628,7 @@ export function fetchClosedOpportunities(range: DateRange, brand: string | null)
       .in('stage', ['won', 'lost'])
       .gte('closed_at', fromIso)
       .lt('closed_at', toIso);
-    if (brand) q = q.eq('brand', brand);
+    q = withBrand(q, brand);
     return q.order('closed_at', { ascending: false }).range(from, to);
   });
 }
@@ -462,7 +646,7 @@ export async function fetchOpenPipelineSummary(brand: string | null): Promise<Op
         .from('v_opportunities')
         .select('commission_eur,weighted_commission_eur')
         .in('stage', ['discussed', 'proposal', 'negotiation', 'verbal']);
-      if (brand) q = q.eq('brand', brand);
+      q = withBrand(q, brand);
       return q.range(from, to);
     },
   );
