@@ -4,19 +4,23 @@ import {
   dueAt,
   fetchMoneySummary,
   fetchPipelinePage,
+  fetchPriorityCounts,
   fetchQuickListCounts,
   fetchStageSummary,
   PipelineSortKey,
 } from '../data/api';
-import type { PipelineRow, QuickList, Stage } from '../data/types';
-import { OPP_STAGE_LABEL, outcomeLabel, QUICK_LISTS, STAGE_LABEL, STAGES } from '../data/types';
+import type { PipelineRow, Priority, QuickList, Stage } from '../data/types';
+import { isPriority, OPP_STAGE_LABEL, outcomeLabel, PRIORITIES, QUICK_LISTS, STAGE_LABEL, STAGES } from '../data/types';
+import { PriorityBoard } from '../components/PriorityBoard';
+import { PriorityHelp, PriorityPill } from '../components/Priority';
 import { LeadDrawer } from '../components/LeadDrawer';
-import { BrandChip, Card, Empty, ErrorBox, Loading, Pagination, ScorePill, StageBadge } from '../components/ui';
+import { BrandChip, Card, Empty, ErrorBox, LeadLinks, Loading, Pagination, ScorePill, StageBadge } from '../components/ui';
 import { useFilters } from '../lib/filters';
 import { fmtDateTime, fmtEur, fmtInt } from '../lib/format';
 import { useAsync } from '../lib/useAsync';
 
 const COLUMNS: { key: PipelineSortKey; label: string; num?: boolean; defaultAsc: boolean }[] = [
+  { key: 'priority_rank', label: 'Priority', defaultAsc: true },
   { key: 'name', label: 'Name', defaultAsc: true },
   { key: 'brand', label: 'Brand', defaultAsc: true },
   { key: 'stage', label: 'Stage', defaultAsc: true },
@@ -62,6 +66,10 @@ export function PipelinePage() {
   const listParam = params.get('list');
   const list = isList(listParam) ? listParam : null;
   const search = params.get('q') ?? '';
+  const priorities = (params.get('p') ?? '').split(',').filter(isPriority) as Priority[];
+  const pKey = priorities.join(',');
+  const view = params.get('view') === 'board' ? 'board' : 'table';
+  const [boardKey, setBoardKey] = useState(0);
 
   const [searchInput, setSearchInput] = useState(search);
   const [sort, setSort] = useState<PipelineSortKey | null>(null);
@@ -81,18 +89,22 @@ export function PipelinePage() {
     return () => window.clearTimeout(id);
   }, [searchInput, search, params, setParams]);
 
-  useEffect(() => setPage(0), [brand, stage, list, search, sort, ascending]);
+  useEffect(() => setPage(0), [brand, stage, list, search, sort, ascending, pKey]);
   useEffect(() => setSort(null), [list]);
 
   const summary = useAsync(() => fetchStageSummary(brand), [brand]);
-  const counts = useAsync(() => fetchQuickListCounts(brand, search), [brand, search]);
+  const counts = useAsync(() => fetchQuickListCounts(brand, search, priorities), [brand, search, pKey]);
+  const prioCounts = useAsync(() => fetchPriorityCounts(brand, search, list), [brand, search, list]);
   const money = useAsync(
-    () => (list === 'money' ? fetchMoneySummary(brand, search) : Promise.resolve(null)),
-    [brand, search, list],
+    () => (list === 'money' ? fetchMoneySummary(brand, search, priorities) : Promise.resolve(null)),
+    [brand, search, list, pKey],
   );
   const table = useAsync(
-    () => fetchPipelinePage({ brand, stage, list, search, sort, ascending, page }),
-    [brand, stage, list, search, sort, ascending, page],
+    () =>
+      view === 'board'
+        ? Promise.resolve(null)
+        : fetchPipelinePage({ brand, stage, list, priorities, search, sort, ascending, page }),
+    [brand, stage, list, search, sort, ascending, page, pKey, view],
   );
 
   // A quick list and a stage filter are exclusive, so the chip counts always match the table.
@@ -102,6 +114,24 @@ export function PipelinePage() {
     next.delete('list');
     if (value && value !== params.get(key)) next.set(key, value);
     setParams(next);
+  };
+
+  const togglePriority = (p: Priority) => {
+    const next = new URLSearchParams(params);
+    const set = new Set(priorities);
+    if (set.has(p)) set.delete(p);
+    else set.add(p);
+    const value = PRIORITIES.map((x) => x.key).filter((k) => set.has(k)).join(',');
+    if (value) next.set('p', value);
+    else next.delete('p');
+    setParams(next);
+  };
+
+  const setView = (v: 'table' | 'board') => {
+    const next = new URLSearchParams(params);
+    if (v === 'board') next.set('view', 'board');
+    else next.delete('view');
+    setParams(next, { replace: true });
   };
 
   const sortBy = (key: PipelineSortKey, defaultAsc: boolean) => {
@@ -124,6 +154,8 @@ export function PipelinePage() {
     counts.reload();
     money.reload();
     table.reload();
+    prioCounts.reload();
+    setBoardKey((k) => k + 1);
   };
 
   const listInfo = QUICK_LISTS.find((l) => l.key === list);
@@ -150,6 +182,57 @@ export function PipelinePage() {
       </div>
       {counts.error && <ErrorBox message={counts.error} onRetry={counts.reload} />}
 
+      <div className="prio-bar">
+        <div className="prio-chips" role="group" aria-label="Priority (pick one or more)">
+          {PRIORITIES.map((p) => (
+            <button
+              key={p.key}
+              type="button"
+              className={`chip prio-chip ${priorities.includes(p.key) ? 'on' : ''}`}
+              aria-pressed={priorities.includes(p.key)}
+              style={priorities.includes(p.key) ? { background: p.color, borderColor: p.color } : undefined}
+              onClick={() => togglePriority(p.key)}
+            >
+              <span className="prio-dot" style={{ background: priorities.includes(p.key) ? '#fff' : p.color }} aria-hidden="true" />
+              {p.label} <span className="chip-count num">{prioCounts.data ? fmtInt(prioCounts.data[p.key]) : '…'}</span>
+            </button>
+          ))}
+          <PriorityHelp />
+        </div>
+        <div className="segmented segmented-light" role="radiogroup" aria-label="View">
+          {(['table', 'board'] as const).map((v) => (
+            <button key={v} type="button" role="radio" aria-checked={view === v} className={view === v ? 'on' : ''} onClick={() => setView(v)}>
+              {v === 'table' ? 'Table' : 'Board'}
+            </button>
+          ))}
+        </div>
+      </div>
+      {prioCounts.error && <ErrorBox message={prioCounts.error} onRetry={prioCounts.reload} />}
+
+      {view === 'board' ? (
+        <>
+          <div className="board-toolbar">
+            <label className="search">
+              <span className="sr-only">Search by name</span>
+              <input type="search" placeholder="Search by name" value={searchInput} onChange={(e) => setSearchInput(e.target.value)} />
+            </label>
+          </div>
+          <PriorityBoard
+            brand={brand}
+            search={search}
+            list={list}
+            priorities={priorities}
+            counts={prioCounts.data}
+            reloadKey={boardKey}
+            onOpen={setOpen}
+            onChanged={() => {
+              prioCounts.reload();
+              counts.reload();
+            }}
+          />
+        </>
+      ) : (
+      <>
       <div className="stage-strip" role="group" aria-label="Filter by stage">
         <button type="button" className={`stage-tile ${stage === null && !list ? 'on' : ''}`} aria-pressed={stage === null && !list} onClick={() => setFilter('stage', null)}>
           <span className="stage-tile-label">All</span>
@@ -223,6 +306,10 @@ export function PipelinePage() {
           <Empty>
             {search
               ? `No leads match "${search}"${listInfo ? ` in ${listInfo.label.toLowerCase()}` : ''}.`
+              : priorities.length === 1 && priorities[0] === 'critical' && !listInfo
+                ? 'No critical leads: nicely done.'
+              : priorities.length && !listInfo
+                ? 'No leads with this priority right now.'
               : listInfo
                 ? listInfo.empty
                 : stage
@@ -262,8 +349,15 @@ export function PipelinePage() {
                       onKeyDown={(e) => rowKey(e, r)}
                       aria-label={`Open ${r.name}`}
                     >
+                      <td className="cell-prio">
+                        <PriorityPill row={{ priority: r.priority ?? null, priority_source: r.priority_source ?? null, priority_manual: r.priority_manual ?? null, days_untouched: r.days_untouched ?? null }} />
+                        {r.priority_reason && <div className="cell-sub cell-reason" title={r.priority_reason}>{r.priority_reason}</div>}
+                      </td>
                       <td className="cell-name">
                         {r.name}
+                        <div className="cell-contact">
+                          <LeadLinks hubspotId={r.hubspot_record_id} website={null} name={r.name} phone={r.phone} />
+                        </div>
                         {r.my_note && (
                           <div className="cell-sub cell-note" title={r.my_note}>
                             {r.my_note}
@@ -314,6 +408,9 @@ export function PipelinePage() {
           </>
         )}
       </Card>
+
+      </>
+      )}
 
       {open && <LeadDrawer lead={open} onClose={() => setOpen(null)} onChanged={refresh} />}
     </div>

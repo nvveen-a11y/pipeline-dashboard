@@ -277,6 +277,7 @@ export async function fetchStageSummary(brand: string | null): Promise<StageSumm
 }
 
 export type PipelineSortKey =
+  | 'priority_rank'
   | 'name'
   | 'brand'
   | 'stage'
