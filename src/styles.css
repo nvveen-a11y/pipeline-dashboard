@@ -510,7 +510,7 @@ th.num .sort-btn { justify-content: flex-end; }
 .prio-opt.on:not([style]) { background: var(--navy); border-color: var(--navy); }
 .prio-escalate { padding-top: 0; }
 .drawer-contact { margin-top: 6px; }
-.plan-line { margin: -8px 0 18px; font-size: 15px; display: flex; flex-wrap: wrap; gap: 4px; align-items: baseline; }
+.plan-line { margin: -8px 0 18px; font-size: 15px; line-height: 1.6; }
 .plan-label { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--grey); margin-right: 8px; }
 .col-stack { display: grid; gap: 20px; align-content: start; }
 .critical-card .card-head h2 { display: flex; align-items: center; }
