@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { fetchDealsInRange, fetchGoals, fetchProducts, PAGE_SIZE } from '../data/api';
+import { fetchDealsInRange, fetchGoals, fetchPrioritiesFor, fetchProducts, PAGE_SIZE } from '../data/api';
+import { PriorityDot } from '../components/Priority';
 import type { DealRow, ProductRow } from '../data/types';
 import { displayBrand } from '../data/types';
 import { Card, Empty, ErrorBox, Loading, Pagination, Progress } from '../components/ui';
@@ -70,13 +71,17 @@ export function EarnedPage() {
   const prevRange = monthRange(addMonths(month, -1));
 
   const q = useAsync(
-    () => Promise.all([fetchDealsInRange(range, brand), fetchDealsInRange(prevRange, brand), fetchGoals(), fetchProducts(false)]),
+    async () => {
+      const r = await Promise.all([fetchDealsInRange(range, brand), fetchDealsInRange(prevRange, brand), fetchGoals(), fetchProducts(false)]);
+      const prio = await fetchPrioritiesFor(r[0].map((d) => d.lead_key ?? ''));
+      return [...r, prio] as const;
+    },
     [brand, month],
   );
 
   const calc = useMemo(() => {
     if (!q.data) return null;
-    const [deals, prev, goals, products] = q.data;
+    const [deals, prev, goals, products, prio] = q.data;
     const pmap = new Map(products.map((p) => [p.id, p]));
     const total = deals.reduce((s, d) => s + Number(d.commission_eur ?? 0), 0);
     const value = deals.reduce((s, d) => s + Number(d.price_eur ?? 0), 0);
@@ -84,6 +89,8 @@ export function EarnedPage() {
     const goal = goals.find((g) => g.period === 'month' && g.metric === 'commission_eur');
     return {
       deals,
+      prio,
+      sales: deals.reduce((s, d) => s + Math.max(1, Number(d.qty ?? 1)), 0),
       pmap,
       total,
       value,
@@ -156,7 +163,7 @@ export function EarnedPage() {
             <>
               <div className="hero-value num money">{fmtEur(calc.total, true)}</div>
               <div className="kpi-sub">
-                {fmtInt(calc.deals.length)} {calc.deals.length === 1 ? 'deal line' : 'deal lines'} · value {fmtEur(calc.value)}
+                {fmtInt(calc.sales)} {calc.sales === 1 ? 'sale' : 'sales'} (products sold) · value {fmtEur(calc.value)}
               </div>
               {calc.goal && status ? (
                 <div className="kpi-goal">
@@ -218,6 +225,7 @@ export function EarnedPage() {
                     <tr key={d.id}>
                       <td className="nowrap">{fmtDate(d.won_at)}</td>
                       <td className="cell-name">
+                        <PriorityDot priority={calc.prio.get(d.lead_key ?? '')?.priority} />
                         {d.lead_name}
                         {d.brand && <div className="cell-sub">{displayBrand(d.brand)}</div>}
                       </td>

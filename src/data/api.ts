@@ -185,7 +185,7 @@ const OPP_COLS =
   'id,lead_name,lead_key,hubspot_record_id,brand,stage,probability,expected_close,next_step,next_step_at,note,lost_reason,created_at,updated_at,closed_at,lines,products,value_eur,commission_eur,weighted_commission_eur';
 
 export type CallNextItem =
-  | { kind: 'next_step'; overdue: boolean; opp: OpportunityView; priority: Priority | null; lead?: undefined }
+  | { kind: 'next_step'; overdue: boolean; opp: OpportunityView; priority: Priority | null; phone: string | null; lead?: undefined }
   | { kind: 'due' | 'overdue' | 'new' | 'attempted'; lead: PipelineRow; opp?: undefined };
 
 /**
@@ -237,7 +237,8 @@ export async function fetchCallNext(brand: string | null, limit = 15): Promise<C
       kind: 'next_step' as const,
       opp,
       overdue: new Date(opp.next_step_at!).getTime() < twoDaysAgo,
-      priority: oppPriority.get(opp.lead_key) ?? null,
+      priority: oppPriority.get(opp.lead_key)?.priority ?? null,
+      phone: oppPriority.get(opp.lead_key)?.phone ?? null,
     })),
     ...leadItems.filter((i) => !seen.has(i.lead!.lead_key)),
   ];
@@ -798,14 +799,24 @@ export async function fetchCriticalNow(brand: string | null, limit = 7): Promise
 }
 
 /** Priority per lead key, for lists that come from other views (deals, opportunities). */
-export async function fetchPrioritiesFor(leadKeys: string[]): Promise<Map<string, Priority | null>> {
+export interface LeadBrief {
+  priority: Priority | null;
+  phone: string | null;
+  hubspot_record_id: string | null;
+}
+
+/** Priority and phone per lead key, for lists that come from other views (deals, opportunities). */
+export async function fetchPrioritiesFor(leadKeys: string[]): Promise<Map<string, LeadBrief>> {
   const keys = [...new Set(leadKeys.filter(Boolean))];
-  const map = new Map<string, Priority | null>();
+  const map = new Map<string, LeadBrief>();
   for (let i = 0; i < keys.length; i += 100) {
     const rows = check(
-      await supabase.from('v_priority').select('lead_key,priority').in('lead_key', keys.slice(i, i + 100)),
-    ) as { lead_key: string; priority: Priority | null }[];
-    for (const r of rows) map.set(r.lead_key, r.priority);
+      await supabase
+        .from('v_priority')
+        .select('lead_key,priority,phone,hubspot_record_id')
+        .in('lead_key', keys.slice(i, i + 100)),
+    ) as ({ lead_key: string } & LeadBrief)[];
+    for (const r of rows) map.set(r.lead_key, { priority: r.priority, phone: r.phone, hubspot_record_id: r.hubspot_record_id });
   }
   return map;
 }

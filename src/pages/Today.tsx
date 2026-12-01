@@ -10,15 +10,20 @@ import {
   fetchGoals,
   fetchMoneySummary,
   fetchMoneyTop,
+  fetchCriticalNow,
   fetchOpenPipelineSummary,
+  fetchPriorityCounts,
+  fetchQuickListCounts,
+  fetchSalesSummary,
 } from '../data/api';
+import { PriorityDot } from '../components/Priority';
 import type { GoalMetric, GoalRow, OpportunityView, PipelineRow } from '../data/types';
 import { OPP_STAGE_LABEL } from '../data/types';
 import { DealDrawer } from '../components/DealDrawer';
 import { outcomeLabel } from '../data/types';
 import { KpiCard, KpiGoal } from '../components/KpiCard';
 import { LeadDrawer } from '../components/LeadDrawer';
-import { Card, Empty, ErrorBox, LeadLinks, Loading, ScorePill } from '../components/ui';
+import { BrandChip, Card, Empty, ErrorBox, LeadLinks, Loading, ScorePill } from '../components/ui';
 import { C } from '../lib/colors';
 import { useFilters } from '../lib/filters';
 import { fmtDate, fmtDateTime, fmtDayShort, fmtDec, fmtEur, fmtInt, fmtPct } from '../lib/format';
@@ -71,11 +76,15 @@ function CallNext({ onOpen, onOpenDeal }: { onOpen: (l: PipelineRow) => void; on
         <Empty>Nothing to call right now: no due next steps, follow-ups, new leads or open retries.</Empty>
       ) : (
         <ol className="call-list">
-          {q.data.map((item) =>
+          {q.data
+            // Critical leads have their own list above.
+            .filter((item) => (item.kind === 'next_step' ? item.priority : item.lead.priority) !== 'critical')
+            .map((item) =>
             item.kind === 'next_step' ? (
               <li key={`opp-${item.opp.id}`} className={`call-item ${item.overdue ? 'call-overdue' : 'call-due'}`}>
                 <div className="call-main">
                   <button type="button" className="link-button call-name" onClick={() => onOpenDeal(item.opp)}>
+                    <PriorityDot priority={item.priority} />
                     {item.opp.lead_name}
                   </button>
                   <span className={`pill ${item.overdue ? 'pill-bad' : 'pill-warn'}`}>
@@ -88,13 +97,14 @@ function CallNext({ onOpen, onOpenDeal }: { onOpen: (l: PipelineRow) => void; on
                 <div className="call-reason">{reasonFor(item)}</div>
                 <div className="call-foot">
                   <span className="muted">{displayBrand(item.opp.brand) ?? 'No brand'}</span>
-                  <LeadLinks hubspotId={item.opp.hubspot_record_id} website={null} name={item.opp.lead_name} />
+                  <LeadLinks hubspotId={item.opp.hubspot_record_id} website={null} name={item.opp.lead_name} phone={item.phone} />
                 </div>
               </li>
             ) : (
               <li key={item.lead.lead_key} className={`call-item call-${item.kind}`}>
                 <div className="call-main">
                   <button type="button" className="link-button call-name" onClick={() => onOpen(item.lead)}>
+                    <PriorityDot priority={item.lead.priority} />
                     {item.lead.name}
                   </button>
                   {item.kind === 'overdue' && <span className="pill pill-bad">Overdue &gt; 2 days</span>}
@@ -104,7 +114,7 @@ function CallNext({ onOpen, onOpenDeal }: { onOpen: (l: PipelineRow) => void; on
                 <div className="call-reason">{reasonFor(item)}</div>
                 <div className="call-foot">
                   <span className="muted">{displayBrand(item.lead.brand) ?? 'No brand'}</span>
-                  <LeadLinks hubspotId={item.lead.hubspot_record_id} website={item.lead.website} name={item.lead.name} />
+                  <LeadLinks hubspotId={item.lead.hubspot_record_id} website={item.lead.website} name={item.lead.name} phone={item.lead.phone} />
                 </div>
               </li>
             ),
@@ -112,6 +122,110 @@ function CallNext({ onOpen, onOpenDeal }: { onOpen: (l: PipelineRow) => void; on
         </ol>
       )}
     </Card>
+  );
+}
+
+/** "Start with 3 critical, then 5 hot · 4 follow-ups due" — same counts as the Pipeline chips. */
+function PlanForToday({ reloadKey }: { reloadKey: number }) {
+  const { brand } = useFilters();
+  const q = useAsync(() => Promise.all([fetchPriorityCounts(brand), fetchQuickListCounts(brand, '')]), [brand, reloadKey]);
+  if (q.error) return <ErrorBox message={q.error} onRetry={q.reload} />;
+  if (!q.data) return <p className="plan-line"><span className="skeleton skeleton-inline" style={{ width: 320 }} /></p>;
+  const [p, lists] = q.data;
+  const parts: { to: string; text: string }[] = [];
+  if (p.critical) parts.push({ to: '/pipeline?p=critical', text: `${fmtInt(p.critical)} critical` });
+  if (p.hot) parts.push({ to: '/pipeline?p=hot', text: `${fmtInt(p.hot)} hot` });
+  return (
+    <p className="plan-line">
+      <span className="plan-label">Plan for today</span>
+      {parts.length ? (
+        <>
+          Start with <Link to={parts[0].to}>{parts[0].text}</Link>
+          {parts[1] && (
+            <>
+              , then <Link to={parts[1].to}>{parts[1].text}</Link>
+            </>
+          )}
+        </>
+      ) : (
+        <span>No critical or hot leads: nicely done</span>
+      )}
+      {' · '}
+      <Link to="/pipeline?list=due">
+        {fmtInt(lists.due)} {lists.due === 1 ? 'follow-up' : 'follow-ups'} due
+      </Link>
+    </p>
+  );
+}
+
+function CriticalNow({ onOpen, reloadKey }: { onOpen: (l: PipelineRow) => void; reloadKey: number }) {
+  const { brand } = useFilters();
+  const q = useAsync(() => fetchCriticalNow(brand, 7), [brand, reloadKey]);
+  return (
+    <Card
+      title={
+        <>
+          <span className="prio-dot" style={{ background: '#C92A2A' }} aria-hidden="true" />
+          Critical now
+        </>
+      }
+      action={<Link to="/pipeline?p=critical">All critical</Link>}
+      className="critical-card"
+    >
+      {q.loading && !q.data ? (
+        <Loading lines={4} />
+      ) : q.error ? (
+        <ErrorBox message={q.error} onRetry={q.reload} />
+      ) : !q.data?.length ? (
+        <Empty>No critical leads: nicely done.</Empty>
+      ) : (
+        <ol className="call-list">
+          {q.data.map((r) => (
+            <li key={r.lead_key} className="call-item call-critical">
+              <div className="call-main">
+                <button type="button" className="link-button call-name" onClick={() => onOpen(r)}>
+                  {r.name}
+                </button>
+                {r.deal_open && r.opportunity_commission_eur != null && (
+                  <span className="pill pill-good">{fmtEur(Number(r.opportunity_commission_eur))}</span>
+                )}
+              </div>
+              <div className="call-reason">{r.priority_reason}</div>
+              <div className="call-foot">
+                <BrandChip brand={r.brand} />
+                <LeadLinks hubspotId={r.hubspot_record_id} website={null} name={r.name} phone={r.phone} />
+              </div>
+            </li>
+          ))}
+        </ol>
+      )}
+    </Card>
+  );
+}
+
+/** Products sold this month: each product (and each unit) counts as one sale. */
+function SalesThisMonthCard() {
+  const { brand } = useFilters();
+  const navigate = useNavigate();
+  const today = amsDate();
+  const q = useAsync(() => fetchSalesSummary({ from: startOfMonth(today), to: today }, brand), [brand, today]);
+  return (
+    <button type="button" className="card kpi kpi-slim kpi-link kpi-sales" onClick={() => navigate('/earned')} aria-label="Sales this month: go to Earned">
+      <span className="kpi-label">Sales this month</span>
+      {q.loading && !q.data ? (
+        <span className="skeleton skeleton-line" style={{ width: '60%' }} />
+      ) : q.error ? (
+        <span className="goal-bad small">{q.error}</span>
+      ) : (
+        <>
+          <span className="kpi-value num">{fmtInt(q.data?.sales)}</span>
+          <span className="kpi-sub">{q.data?.sales === 1 ? 'product sold' : 'products sold'}</span>
+          <span className="kpi-avg">
+            {fmtEur(q.data?.commission)} commission · value {fmtEur(q.data?.value)}
+          </span>
+        </>
+      )}
+    </button>
   );
 }
 
@@ -163,10 +277,13 @@ function ClosingThisWeek({ onOpen, reloadKey }: { onOpen: (l: PipelineRow) => vo
       ) : (
         <ul className="closing-list">
           {rows.map((r) => (
-            <li key={r.lead_key}>
+            <li key={r.lead_key} className="closing-item">
               <button type="button" className="closing-row" onClick={() => onOpen(r)}>
                 <span className="closing-name">
-                  <strong>{r.name}</strong>
+                  <strong>
+                    <PriorityDot priority={r.priority} />
+                    {r.name}
+                  </strong>
                   <span className="muted small">
                     {r.opportunity_stage ? OPP_STAGE_LABEL[r.opportunity_stage] : ''}
                     {r.opportunity_probability != null ? ` · ${r.opportunity_probability} %` : ''}
@@ -181,6 +298,7 @@ function ClosingThisWeek({ onOpen, reloadKey }: { onOpen: (l: PipelineRow) => vo
                   <span className="muted small"> · {fmtEur(Number(r.opportunity_weighted_eur ?? 0))} weighted</span>
                 </span>
               </button>
+              <LeadLinks hubspotId={r.hubspot_record_id} website={null} name={r.name} phone={r.phone} />
             </li>
           ))}
         </ul>
@@ -260,9 +378,11 @@ export function TodayPage() {
       <h1 className="page-title">
         Today{period !== 'today' && <span className="muted"> · {periodLabel(period).toLowerCase()}</span>}
       </h1>
+      <PlanForToday reloadKey={callKey} />
       {q.error && <ErrorBox message={q.error} onRetry={q.reload} />}
 
       <div className="kpi-grid">
+        <SalesThisMonthCard />
         <KpiCard
           label="Dials"
           loading={loading}
@@ -311,7 +431,10 @@ export function TodayPage() {
       <ClosingThisWeek onOpen={setOpen} reloadKey={callKey} />
 
       <div className="two-col">
-        <CallNext key={callKey} onOpen={setOpen} onOpenDeal={setOpenDeal} />
+        <div className="col-stack">
+          <CriticalNow onOpen={setOpen} reloadKey={callKey} />
+          <CallNext key={callKey} onOpen={setOpen} onOpenDeal={setOpenDeal} />
+        </div>
         <Card title="Activity" action={<Link to="/insights">Insights</Link>}>
           {loading ? (
             <Loading height={240} />
