@@ -23,7 +23,8 @@ import type {
   Stage,
 } from './types';
 import { brandValues, NO_BRAND, orderBrands, STAGES } from './types';
-import type { LeadRead, LeadReadPayload, QuickList } from './types';
+import type { LeadRead, LeadReadPayload, Priority, PriorityRow, QuickList, SetPriorityPayload } from './types';
+import { PRIORITIES } from './types';
 import { addDays, amsDate, DateRange, rangeInstants, startOfDayInstant, startOfWeek } from '../lib/time';
 
 export const HUBSPOT_PORTAL_ID = '148276904';
@@ -177,11 +178,14 @@ export function fetchDealsDaily(range: DateRange, brand: string | null): Promise
 const PIPELINE_COLS =
   'name,lead_key,batch,phone,website,locality,score10,tier,label,angle,discard,hubspot_record_id,attempts,logs,first_activity_at,last_activity_at,last_outcome,last_outcome_text,last_reason_text,next_follow_up_at,last_note,talk_seconds,brand,won_at,commission_eur,stage,opportunity_stage,opportunity_probability,opportunity_commission_eur,opportunity_weighted_eur,opportunity_expected_close,my_score10,my_note,effective_score10,my_updated_at,opportunity_products,opportunity_value_eur,opportunity_next_step,opportunity_next_step_at,opportunity_updated_at';
 
+/** v_priority = every v_pipeline column plus the priority columns. */
+const PRIORITY_COLS = `${PIPELINE_COLS},priority,priority_rank,priority_reason,priority_source,priority_auto,priority_auto_reason,priority_manual,priority_escalate,priority_set_at,next_due_at,days_overdue,last_conversation_at,days_since_conversation,last_missed_at,days_untouched,tries,deal_open,escalated`;
+
 const OPP_COLS =
   'id,lead_name,lead_key,hubspot_record_id,brand,stage,probability,expected_close,next_step,next_step_at,note,lost_reason,created_at,updated_at,closed_at,lines,products,value_eur,commission_eur,weighted_commission_eur';
 
 export type CallNextItem =
-  | { kind: 'next_step'; overdue: boolean; opp: OpportunityView; lead?: undefined }
+  | { kind: 'next_step'; overdue: boolean; opp: OpportunityView; priority: Priority | null; lead?: undefined }
   | { kind: 'due' | 'overdue' | 'new' | 'attempted'; lead: PipelineRow; opp?: undefined };
 
 /**
@@ -200,7 +204,7 @@ export async function fetchCallNext(brand: string | null, limit = 15): Promise<C
   oq = withBrand(oq, brand);
   const oppsDue = oq;
   const base = () => {
-    const q = supabase.from('v_pipeline').select(PIPELINE_COLS);
+    const q = supabase.from('v_priority').select(PRIORITY_COLS);
     return withBrand(q, brand);
   };
   const [due, fresh, retry] = await Promise.all([
@@ -219,6 +223,7 @@ export async function fetchCallNext(brand: string | null, limit = 15): Promise<C
   const twoDaysAgo = Date.now() - 2 * 86400_000;
   const opps = check(await oppsDue) as unknown as OpportunityView[];
   const seen = new Set(opps.map((o) => o.lead_key));
+  const oppPriority = await fetchPrioritiesFor(opps.map((o) => o.lead_key));
   const leadItems: CallNextItem[] = [
     ...(check(due) as PipelineRow[]).map((lead) => ({
       lead,
@@ -232,6 +237,7 @@ export async function fetchCallNext(brand: string | null, limit = 15): Promise<C
       kind: 'next_step' as const,
       opp,
       overdue: new Date(opp.next_step_at!).getTime() < twoDaysAgo,
+      priority: oppPriority.get(opp.lead_key) ?? null,
     })),
     ...leadItems.filter((i) => !seen.has(i.lead!.lead_key)),
   ];
@@ -286,6 +292,8 @@ export interface PipelineQuery {
   brand: string | null;
   stage: Stage | null;
   list: QuickList | null;
+  /** Priority chips (multi-select); empty = all. */
+  priorities: Priority[];
   search: string;
   /** null = the quick list's own order (or last activity, newest first). */
   sort: PipelineSortKey | null;
@@ -372,7 +380,12 @@ function withListOrder<T>(q: T, list: QuickList | null): T {
     case 'picks':
       return f.order('my_score10', { ascending: false }).order('name', { ascending: true }) as T;
     default:
-      return f.order('last_activity_at', { ascending: false, nullsFirst: false }) as T;
+      // Priority first, then the money, the score and how late it is.
+      return f
+        .order('priority_rank', { ascending: true, nullsFirst: false })
+        .order('opportunity_weighted_eur', { ascending: false, nullsFirst: false })
+        .order('effective_score10', { ascending: false, nullsFirst: false })
+        .order('days_overdue', { ascending: false, nullsFirst: false }) as T;
   }
 }
 
@@ -392,7 +405,8 @@ export function dueAt(r: Pick<PipelineRow, 'stage' | 'next_follow_up_at' | 'oppo
 export async function fetchPipelinePage(p: PipelineQuery): Promise<{ rows: PipelineRow[]; total: number }> {
   const m = listMoments();
   const build = () => {
-    let q = supabase.from('v_pipeline').select(PIPELINE_COLS, { count: 'exact' });
+    let q = supabase.from('v_priority').select(PRIORITY_COLS, { count: 'exact' });
+    if (p.priorities.length) q = q.in('priority', p.priorities);
     q = withBrand(q, p.brand);
     if (p.stage) q = q.eq('stage', p.stage);
     q = withList(q, p.list, m);
@@ -422,13 +436,18 @@ export async function fetchPipelinePage(p: PipelineQuery): Promise<{ rows: Pipel
 }
 
 /** Count per quick list (same filters as the lists, plus brand and search). */
-export async function fetchQuickListCounts(brand: string | null, search: string): Promise<Record<QuickList | 'all', number>> {
+export async function fetchQuickListCounts(
+  brand: string | null,
+  search: string,
+  priorities: Priority[] = [],
+): Promise<Record<QuickList | 'all', number>> {
   const m = listMoments();
   const keys: (QuickList | null)[] = [null, 'hot', 'money', 'due', 'cold', 'picks'];
   const counts = await Promise.all(
     keys.map(async (list) => {
-      let q = supabase.from('v_pipeline').select('lead_key', { count: 'exact', head: true });
+      let q = supabase.from('v_priority').select('lead_key', { count: 'exact', head: true });
       q = withBrand(q, brand);
+      if (priorities.length) q = q.in('priority', priorities);
       q = withList(q, list, m);
       if (search.trim()) q = q.ilike('name', `%${escapeLike(search.trim())}%`);
       const res = await q;
@@ -441,7 +460,7 @@ export async function fetchQuickListCounts(brand: string | null, search: string)
 
 /** The first `limit` rows of "Money this week", in list order. */
 export async function fetchMoneyTop(brand: string | null, limit = 5): Promise<PipelineRow[]> {
-  let q = supabase.from('v_pipeline').select(PIPELINE_COLS);
+  let q = supabase.from('v_priority').select(PRIORITY_COLS);
   q = withBrand(q, brand);
   q = withList(q, 'money', listMoments());
   q = withListOrder(q, 'money');
@@ -455,12 +474,13 @@ export interface MoneySummary {
 }
 
 /** Totals for "Money this week" (one query, two columns). */
-export async function fetchMoneySummary(brand: string | null, search = ''): Promise<MoneySummary> {
+export async function fetchMoneySummary(brand: string | null, search = '', priorities: Priority[] = []): Promise<MoneySummary> {
   const m = listMoments();
   const rows = await fetchAll<{ opportunity_commission_eur: number | null; opportunity_weighted_eur: number | null }>(
     (from, to) => {
-      let q = supabase.from('v_pipeline').select('opportunity_commission_eur,opportunity_weighted_eur');
+      let q = supabase.from('v_priority').select('opportunity_commission_eur,opportunity_weighted_eur');
       q = withBrand(q, brand);
+      if (priorities.length) q = q.in('priority', priorities);
       q = withList(q, 'money', m);
       if (search.trim()) q = q.ilike('name', `%${escapeLike(search.trim())}%`);
       return q.range(from, to);
@@ -486,7 +506,7 @@ export async function fetchLeadRead(leadName: string): Promise<LeadRead | null> 
 
 export async function fetchLead(leadKey: string): Promise<PipelineRow | null> {
   const rows = check(
-    await supabase.from('v_pipeline').select(PIPELINE_COLS).eq('lead_key', leadKey).limit(1),
+    await supabase.from('v_priority').select(PRIORITY_COLS).eq('lead_key', leadKey).limit(1),
   ) as unknown as PipelineRow[];
   return rows[0] ?? null;
 }
@@ -716,4 +736,110 @@ export async function fetchBatches(): Promise<BatchRow[]> {
 
 export async function updateBatchBrand(name: string, brand: string | null): Promise<void> {
   check(await supabase.from('batches').update({ brand }).eq('name', name));
+}
+
+// ---- Priority -----------------------------------------------------------------------
+
+export type PriorityCounts = Record<Priority, number> & { total: number };
+
+/**
+ * Count per priority in ONE query (the priority column only), with the same brand,
+ * search and quick-list filters as the table, so chips, plan line and board agree.
+ */
+export async function fetchPriorityCounts(brand: string | null, search = '', list: QuickList | null = null): Promise<PriorityCounts> {
+  const m = listMoments();
+  const rows = await fetchAll<{ priority: Priority | null }>((from, to) => {
+    let q = supabase.from('v_priority').select('priority').not('priority', 'is', null);
+    q = withBrand(q, brand);
+    q = withList(q, list, m);
+    if (search.trim()) q = q.ilike('name', `%${escapeLike(search.trim())}%`);
+    return q.range(from, to);
+  });
+  const counts = Object.fromEntries(PRIORITIES.map((p) => [p.key, 0])) as Record<Priority, number>;
+  for (const r of rows) if (r.priority && r.priority in counts) counts[r.priority] += 1;
+  return { ...counts, total: rows.length };
+}
+
+/** Board: the first `perColumn` cards of each priority, in table order. */
+export async function fetchPriorityBoard(
+  brand: string | null,
+  search: string,
+  list: QuickList | null,
+  priorities: Priority[],
+  perColumn = 30,
+): Promise<Record<Priority, PriorityRow[]>> {
+  const m = listMoments();
+  const keys = (priorities.length ? priorities : PRIORITIES.map((p) => p.key)) as Priority[];
+  const cols = await Promise.all(
+    keys.map(async (p) => {
+      let q = supabase.from('v_priority').select(PRIORITY_COLS).eq('priority', p);
+      q = withBrand(q, brand);
+      q = withList(q, list, m);
+      if (search.trim()) q = q.ilike('name', `%${escapeLike(search.trim())}%`);
+      q = withListOrder(q, null);
+      return check(await q.limit(perColumn)) as unknown as PriorityRow[];
+    }),
+  );
+  const out = Object.fromEntries(PRIORITIES.map((p) => [p.key, [] as PriorityRow[]])) as Record<Priority, PriorityRow[]>;
+  keys.forEach((k, i) => (out[k] = cols[i]));
+  return out;
+}
+
+/** Up to `limit` critical leads, the money first. */
+export async function fetchCriticalNow(brand: string | null, limit = 7): Promise<PriorityRow[]> {
+  let q = supabase.from('v_priority').select(PRIORITY_COLS).eq('priority', 'critical');
+  q = withBrand(q, brand);
+  q = q
+    .order('opportunity_weighted_eur', { ascending: false, nullsFirst: false })
+    .order('days_overdue', { ascending: false, nullsFirst: false })
+    .order('effective_score10', { ascending: false, nullsFirst: false });
+  return check(await q.limit(limit)) as unknown as PriorityRow[];
+}
+
+/** Priority per lead key, for lists that come from other views (deals, opportunities). */
+export async function fetchPrioritiesFor(leadKeys: string[]): Promise<Map<string, Priority | null>> {
+  const keys = [...new Set(leadKeys.filter(Boolean))];
+  const map = new Map<string, Priority | null>();
+  for (let i = 0; i < keys.length; i += 100) {
+    const rows = check(
+      await supabase.from('v_priority').select('lead_key,priority').in('lead_key', keys.slice(i, i + 100)),
+    ) as { lead_key: string; priority: Priority | null }[];
+    for (const r of rows) map.set(r.lead_key, r.priority);
+  }
+  return map;
+}
+
+/** Sets the priority by hand (null = back to automatic). */
+export async function setPriority(payload: SetPriorityPayload): Promise<void> {
+  check(await supabase.rpc('set_priority', { payload }));
+}
+
+export async function fetchPriorityRow(leadKey: string): Promise<PriorityRow | null> {
+  const rows = check(
+    await supabase.from('v_priority').select(PRIORITY_COLS).eq('lead_key', leadKey).limit(1),
+  ) as unknown as PriorityRow[];
+  return rows[0] ?? null;
+}
+
+// ---- Sales this month ------------------------------------------------------------------
+
+export interface SalesSummary {
+  /** Products sold: each product (and each unit of a product) is one sale. */
+  sales: number;
+  commission: number;
+  value: number;
+}
+
+export async function fetchSalesSummary(range: DateRange, brand: string | null): Promise<SalesSummary> {
+  const { fromIso, toIso } = rangeInstants(range);
+  const rows = await fetchAll<{ qty: number | null; commission_eur: number | null; price_eur: number | null }>((from, to) => {
+    let q = supabase.from('deals').select('qty,commission_eur,price_eur').gte('won_at', fromIso).lt('won_at', toIso);
+    q = withBrand(q, brand);
+    return q.range(from, to);
+  });
+  return {
+    sales: rows.reduce((s, r) => s + Math.max(1, Number(r.qty ?? 1)), 0),
+    commission: rows.reduce((s, r) => s + Number(r.commission_eur ?? 0), 0),
+    value: rows.reduce((s, r) => s + Number(r.price_eur ?? 0), 0),
+  };
 }
