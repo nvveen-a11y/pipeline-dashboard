@@ -259,6 +259,56 @@ export interface PipelineRow {
   opportunity_next_step: string | null;
   opportunity_next_step_at: string | null;
   opportunity_updated_at: string | null;
+  // v_priority columns (present when read from v_priority)
+  priority?: Priority | null;
+  priority_rank?: number | null;
+  priority_reason?: string | null;
+  priority_source?: PrioritySource | null;
+  priority_auto?: Priority | null;
+  priority_auto_reason?: string | null;
+  priority_manual?: Priority | null;
+  priority_escalate?: boolean | null;
+  priority_set_at?: string | null;
+  next_due_at?: string | null;
+  days_overdue?: number | null;
+  last_conversation_at?: string | null;
+  days_since_conversation?: number | null;
+  last_missed_at?: string | null;
+  days_untouched?: number | null;
+  tries?: number | null;
+  deal_open?: boolean | null;
+  escalated?: boolean | null;
+}
+
+// ---- Priority ------------------------------------------------------------------
+
+export type Priority = 'critical' | 'hot' | 'attention' | 'nurture' | 'parked';
+export type PrioritySource = 'auto' | 'manual' | 'escalated';
+
+export const PRIORITIES: { key: Priority; label: string; color: string; rank: number }[] = [
+  { key: 'critical', label: 'Critical', color: '#C92A2A', rank: 1 },
+  { key: 'hot', label: 'Hot', color: '#E8590C', rank: 2 },
+  { key: 'attention', label: 'Attention', color: '#D9930D', rank: 3 },
+  { key: 'nurture', label: 'Nurture', color: '#0091AE', rank: 4 },
+  { key: 'parked', label: 'Parked', color: '#8A9BAD', rank: 5 },
+];
+
+export const PRIORITY_LABEL = Object.fromEntries(PRIORITIES.map((p) => [p.key, p.label])) as Record<Priority, string>;
+export const isPriority = (v: string | null | undefined): v is Priority => PRIORITIES.some((p) => p.key === v);
+
+/** v_priority: every v_pipeline column plus the priority columns. */
+export type PriorityRow = PipelineRow & {
+  priority: Priority | null;
+  priority_rank: number | null;
+  priority_reason: string | null;
+  priority_source: PrioritySource | null;
+};
+
+/** set_priority(payload). priority null = back to automatic. */
+export interface SetPriorityPayload {
+  lead_name: string;
+  priority: Priority | null;
+  escalate?: boolean;
 }
 
 /** set_lead_read(payload): only the keys present change. */
