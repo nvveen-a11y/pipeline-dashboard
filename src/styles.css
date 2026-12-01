@@ -418,3 +418,4 @@ th.num .sort-btn { justify-content: flex-end; }
 .catalog-table .group-row th { background: #f6f6ef; font-weight: 600; padding: 8px; color: var(--ink); }
 .catalog-table input { width: 100%; }
 .order-btns { display: inline-flex; gap: 2px; padding-top: 3px; }
+.nowrap { white-space: nowrap; font-variant-numeric: tabular-nums; }

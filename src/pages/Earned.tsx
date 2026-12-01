@@ -215,7 +215,7 @@ export function EarnedPage() {
                 <tbody>
                   {rows.map((d) => (
                     <tr key={d.id}>
-                      <td className="num">{fmtDate(d.won_at)}</td>
+                      <td className="nowrap">{fmtDate(d.won_at)}</td>
                       <td className="cell-name">
                         {d.lead_name}
                         {d.brand && <div className="cell-sub">{d.brand}</div>}
