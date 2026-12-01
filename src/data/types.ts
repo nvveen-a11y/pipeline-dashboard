@@ -193,13 +193,13 @@ export interface SaveOpportunityPayload {
   lines?: OppLine[];
 }
 
-/** record_sale(payload) */
-export interface RecordSalePayload {
+/**
+ * record_sale(payload). The function passes the payload on to save_opportunity
+ * (stage won), so the opportunity fields are sent too, or they would be cleared.
+ */
+export interface RecordSalePayload
+  extends Omit<SaveOpportunityPayload, 'stage' | 'probability' | 'client_id' | 'lines'> {
   client_id: string;
-  lead_name: string;
-  hubspot_record_id?: string | null;
-  brand?: string | null;
-  note?: string | null;
   won_at?: string;
   lines: OppLine[];
 }
