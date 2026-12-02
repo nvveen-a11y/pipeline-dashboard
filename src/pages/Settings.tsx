@@ -16,6 +16,7 @@ import { Card, Empty, ErrorBox, Loading } from '../components/ui';
 import { useFilters } from '../lib/filters';
 import { fmtDate, fmtInt, parseNumber, toInputNumber } from '../lib/format';
 import { useAsync } from '../lib/useAsync';
+import { getProfile, setProfile } from '../lib/profile';
 
 type SaveState = 'idle' | 'saving' | 'saved' | 'error';
 
@@ -447,12 +448,42 @@ function Batches() {
   );
 }
 
+function ProfileCard() {
+  const [p, setP] = useState(getProfile);
+  const [saved, setSaved] = useState(false);
+  const save = (e: FormEvent) => {
+    e.preventDefault();
+    setProfile({ name: p.name.trim(), managerEmail: p.managerEmail.trim() });
+    setSaved(true);
+    window.setTimeout(() => setSaved(false), 1500);
+  };
+  return (
+    <Card title="Day report">
+      <p className="card-intro">Used in the morning briefing and the Close the day report. Kept in this browser.</p>
+      <form className="add-row" onSubmit={save}>
+        <label className="field">
+          <span>Your name</span>
+          <input value={p.name} onChange={(e) => setP({ ...p, name: e.target.value })} placeholder="e.g. Nathan van Veen" autoComplete="name" />
+        </label>
+        <label className="field">
+          <span>Manager email</span>
+          <input type="email" value={p.managerEmail} onChange={(e) => setP({ ...p, managerEmail: e.target.value })} placeholder="manager@company.com" />
+        </label>
+        <button type="submit" className="btn btn-primary">
+          {saved ? 'Saved' : 'Save'}
+        </button>
+      </form>
+    </Card>
+  );
+}
+
 export function SettingsPage() {
   return (
     <div className="page">
       <h1 className="page-title">Settings</h1>
       <div className="settings-grid">
         <Goals />
+        <ProfileCard />
         <Batches />
         <Products />
       </div>

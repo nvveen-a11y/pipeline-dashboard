@@ -4,8 +4,10 @@ import { useFilters } from '../lib/filters';
 import { useSession } from '../lib/session';
 import { PERIODS } from '../lib/time';
 import { NO_BRAND } from '../data/types';
+import { openAgendaCount, useBriefing } from '../lib/briefing';
 
 const NAV = [
+  { to: '/briefing', label: 'Briefing' },
   { to: '/', label: 'Today', end: true },
   { to: '/pipeline', label: 'Pipeline' },
   { to: '/opportunities', label: 'Opportunities' },
@@ -17,9 +19,11 @@ const NAV = [
 export function Header() {
   const { brand, setBrand, brands, period, setPeriod } = useFilters();
   const { session } = useSession();
+  const { data: briefing } = useBriefing();
+  const openItems = openAgendaCount(briefing);
 
   return (
-    <header className="app-header">
+    <header className="app-header no-print">
       <div className="header-row">
         <div className="brand-mark">
           <img src={`${import.meta.env.BASE_URL}logo.png`} alt="Online Essentials" />
@@ -28,6 +32,11 @@ export function Header() {
           {NAV.map((n) => (
             <NavLink key={n.to} to={n.to} end={n.end} className={({ isActive }) => (isActive ? 'active' : '')}>
               {n.label}
+              {n.to === '/briefing' && openItems > 0 && (
+                <span className="nav-dot" title={`${openItems} open on today's agenda`}>
+                  <span className="sr-only"> ({openItems} open on today's agenda)</span>
+                </span>
+              )}
             </NavLink>
           ))}
         </nav>
