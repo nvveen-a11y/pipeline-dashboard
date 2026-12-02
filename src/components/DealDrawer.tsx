@@ -1,6 +1,7 @@
 import { displayBrand } from '../data/types';
 import { FormEvent, useEffect, useMemo, useState } from 'react';
-import { errorMessage, fetchOpportunity, fetchProducts, hubspotUrl, recordSale, saveOpportunity } from '../data/api';
+import { errorMessage, fetchOpportunity, fetchPriorityRow, fetchProducts, recordSale, saveOpportunity } from '../data/api';
+import { ContactLinks } from './Contact';
 import type { OppLine, OppStage, OpportunityWithLines, ProductRow } from '../data/types';
 import { OPP_DEFAULT_PROBABILITY, OPP_STAGE_LABEL, OPP_STAGES } from '../data/types';
 import { fmtEur } from '../lib/format';
@@ -72,6 +73,7 @@ export function DealDrawer({ leadName, brand, hubspotId, onClose, onChanged, onB
   const [key, setKey] = useState(leadName.trim());
   const opp = useAsync(() => (key ? fetchOpportunity(key) : Promise.resolve(null)), [key]);
   const catalog = useAsync(() => fetchProducts(true), []);
+  const leadRow = useAsync(() => (key ? fetchPriorityRow(key.toLowerCase()) : Promise.resolve(null)), [key]);
   const [form, setForm] = useState<FormState>(() => toForm(leadName, null));
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -196,7 +198,6 @@ export function DealDrawer({ leadName, brand, hubspotId, onClose, onChanged, onB
     }
   };
 
-  const hs = hubspotUrl(effHubspot);
 
   return (
     <Drawer labelledBy="deal-title" onClose={onClose} wide>
@@ -208,12 +209,17 @@ export function DealDrawer({ leadName, brand, hubspotId, onClose, onChanged, onB
               <h2 id="deal-title">{form.leadName || 'New opportunity'}</h2>
               <div className="drawer-meta">
                 {effBrand && <span>{displayBrand(effBrand)}</span>}
-                {hs && (
-                  <a href={hs} target="_blank" rel="noopener noreferrer">
-                    HubSpot
-                  </a>
-                )}
               </div>
+              {form.leadName.trim() && (
+                <div className="drawer-contact">
+                  <ContactLinks
+                    hubspotId={effHubspot ?? leadRow.data?.hubspot_record_id}
+                    website={leadRow.data?.website}
+                    name={form.leadName}
+                    phone={leadRow.data?.phone}
+                  />
+                </div>
+              )}
             </div>
             <div className="row-gap">
               {onBack && (

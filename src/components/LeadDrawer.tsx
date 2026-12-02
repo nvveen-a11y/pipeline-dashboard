@@ -134,7 +134,7 @@ export function LeadDrawer({
                 {lead.label && <span className="pill pill-muted">{lead.label}</span>}
               </div>
               <div className="drawer-contact">
-                <LeadLinks hubspotId={lead.hubspot_record_id} website={null} name={lead.name} phone={lead.phone} />
+                <LeadLinks hubspotId={lead.hubspot_record_id} website={lead.website} name={lead.name} phone={lead.phone} />
               </div>
             </div>
             <button ref={closeRef} type="button" className="btn btn-ghost btn-small" onClick={onClose} aria-label="Close lead details">

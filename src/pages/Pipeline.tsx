@@ -322,7 +322,22 @@ export function PipelinePage() {
               <table className="data-table">
                 <thead>
                   <tr>
-                    {COLUMNS.map((c) => (
+                    {COLUMNS.slice(0, 2).map((c) => (
+                      <th
+                        key={c.key}
+                        scope="col"
+                        aria-sort={sort === c.key ? (ascending ? 'ascending' : 'descending') : 'none'}
+                      >
+                        <button type="button" className="sort-btn" onClick={() => sortBy(c.key, c.defaultAsc)}>
+                          {c.label}
+                          <span className="sort-arrow" aria-hidden="true">
+                            {sort === c.key ? (ascending ? '▲' : '▼') : ''}
+                          </span>
+                        </button>
+                      </th>
+                    ))}
+                    <th scope="col" className="th-plain">Contact</th>
+                    {COLUMNS.slice(2).map((c) => (
                       <th
                         key={c.key}
                         scope="col"
@@ -355,14 +370,15 @@ export function PipelinePage() {
                       </td>
                       <td className="cell-name">
                         {r.name}
-                        <div className="cell-contact">
-                          <LeadLinks hubspotId={r.hubspot_record_id} website={null} name={r.name} phone={r.phone} />
-                        </div>
+
                         {r.my_note && (
                           <div className="cell-sub cell-note" title={r.my_note}>
                             {r.my_note}
                           </div>
                         )}
+                      </td>
+                      <td className="cell-contact">
+                        <LeadLinks hubspotId={r.hubspot_record_id} website={null} name={r.name} phone={r.phone} compact />
                       </td>
                       <td>
                         <BrandChip brand={r.brand} />

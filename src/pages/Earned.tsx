@@ -4,7 +4,7 @@ import { fetchDealsInRange, fetchGoals, fetchPrioritiesFor, fetchProducts, PAGE_
 import { PriorityDot } from '../components/Priority';
 import type { DealRow, ProductRow } from '../data/types';
 import { displayBrand } from '../data/types';
-import { Card, Empty, ErrorBox, Loading, Pagination, Progress } from '../components/ui';
+import { Card, Empty, ErrorBox, LeadLinks, Loading, Pagination, Progress } from '../components/ui';
 import { C } from '../lib/colors';
 import { useFilters } from '../lib/filters';
 import { csvNumber, fmtDate, fmtEur, fmtInt, fmtMonth, fmtPct } from '../lib/format';
@@ -20,10 +20,18 @@ function productName(d: DealRow, products: Map<string, ProductRow>): string {
   return (d.product_id && products.get(d.product_id)?.name) || 'Product not set';
 }
 
+const units = (d: DealRow) => Math.max(1, Number(d.qty ?? 1));
+
 function byKey(deals: DealRow[], key: (d: DealRow) => string) {
-  const m = new Map<string, number>();
-  for (const d of deals) m.set(key(d), (m.get(key(d)) ?? 0) + Number(d.commission_eur ?? 0));
-  return [...m.entries()].map(([name, commission]) => ({ name, commission })).sort((a, b) => b.commission - a.commission);
+  const m = new Map<string, { commission: number; sales: number }>();
+  for (const d of deals) {
+    const k = key(d);
+    const cur = m.get(k) ?? { commission: 0, sales: 0 };
+    m.set(k, { commission: cur.commission + Number(d.commission_eur ?? 0), sales: cur.sales + units(d) });
+  }
+  return [...m.entries()]
+    .map(([name, v]) => ({ name, label: `${name} · ${v.sales} ${v.sales === 1 ? 'sale' : 'sales'}`, ...v }))
+    .sort((a, b) => b.commission - a.commission);
 }
 
 function downloadCsv(name: string, rows: (string | number)[][]) {
@@ -45,7 +53,7 @@ function downloadCsv(name: string, rows: (string | number)[][]) {
   URL.revokeObjectURL(url);
 }
 
-function SmallBars({ data, label }: { data: { name: string; commission: number }[]; label: string }) {
+function SmallBars({ data, label }: { data: { name: string; label: string; commission: number; sales: number }[]; label: string }) {
   if (!data.length) return <Empty>No deals in this month.</Empty>;
   return (
     <div className="chart" style={{ height: Math.max(120, data.length * 34 + 24) }} aria-label={label}>
@@ -53,7 +61,7 @@ function SmallBars({ data, label }: { data: { name: string; commission: number }
         <BarChart data={data} layout="vertical" margin={{ top: 0, right: 24, left: 8, bottom: 0 }}>
           <CartesianGrid stroke={C.divider} horizontal={false} />
           <XAxis type="number" tick={axis} tickLine={false} tickFormatter={(v: number) => fmtEur(v)} />
-          <YAxis type="category" dataKey="name" width={150} tick={axis} tickLine={false} axisLine={false} />
+          <YAxis type="category" dataKey="label" width={170} tick={axis} tickLine={false} axisLine={false} />
           <Tooltip formatter={(v: number) => fmtEur(v, true)} />
           <Bar dataKey="commission" name="Commission" fill={C.green} radius={[0, 3, 3, 0]} maxBarSize={20} />
         </BarChart>
@@ -90,7 +98,7 @@ export function EarnedPage() {
     return {
       deals,
       prio,
-      sales: deals.reduce((s, d) => s + Math.max(1, Number(d.qty ?? 1)), 0),
+      sales: deals.reduce((s, d) => s + units(d), 0),
       pmap,
       total,
       value,
@@ -123,7 +131,7 @@ export function EarnedPage() {
         csvNumber(Number(d.price_eur ?? 0)),
         csvNumber(Number(d.commission_eur ?? 0)),
       ]),
-      ['Total', '', '', '', '', csvNumber(calc.value), csvNumber(calc.total)],
+      ['Total', '', '', '', calc.sales, csvNumber(calc.value), csvNumber(calc.total)],
     ]);
   };
 
@@ -161,7 +169,16 @@ export function EarnedPage() {
             <Loading lines={3} />
           ) : (
             <>
-              <div className="hero-value num money">{fmtEur(calc.total, true)}</div>
+              <div className="hero-pair">
+                <div>
+                  <div className="hero-value num money">{fmtEur(calc.total, true)}</div>
+                  <div className="small muted">commission</div>
+                </div>
+                <div>
+                  <div className="hero-value num">{fmtInt(calc.sales)}</div>
+                  <div className="small muted">{calc.sales === 1 ? 'sale' : 'sales'} (products)</div>
+                </div>
+              </div>
               <div className="kpi-sub">
                 {fmtInt(calc.sales)} {calc.sales === 1 ? 'sale' : 'sales'} (products sold) · value {fmtEur(calc.value)}
               </div>
@@ -214,6 +231,7 @@ export function EarnedPage() {
                   <tr>
                     <th scope="col">Date</th>
                     <th scope="col">Lead</th>
+                    <th scope="col">Contact</th>
                     <th scope="col">Product</th>
                     <th scope="col" className="num">Qty</th>
                     <th scope="col" className="num">Value</th>
@@ -229,6 +247,15 @@ export function EarnedPage() {
                         {d.lead_name}
                         {d.brand && <div className="cell-sub">{displayBrand(d.brand)}</div>}
                       </td>
+                      <td className="cell-contact">
+                        <LeadLinks
+                          hubspotId={d.hubspot_record_id ?? calc.prio.get(d.lead_key ?? '')?.hubspot_record_id ?? null}
+                          website={null}
+                          name={d.lead_name ?? ''}
+                          phone={calc.prio.get(d.lead_key ?? '')?.phone}
+                          compact
+                        />
+                      </td>
                       <td>{productName(d, calc.pmap)}</td>
                       <td className="num">{fmtInt(d.qty ?? 1)}</td>
                       <td className="num">{fmtEur(Number(d.price_eur ?? 0), true)}</td>
@@ -241,6 +268,9 @@ export function EarnedPage() {
                     <th scope="row" colSpan={4}>
                       Total
                     </th>
+                    <td className="num">
+                      <strong>{fmtInt(calc.sales)}</strong>
+                    </td>
                     <td className="num">
                       <strong>{fmtEur(calc.value, true)}</strong>
                     </td>

@@ -1,6 +1,8 @@
 import { displayBrand } from '../data/types';
 import { DragEvent, KeyboardEvent, useEffect, useMemo, useState } from 'react';
-import { errorMessage, fetchClosedOpportunities, fetchOpenOpportunities, saveOpportunity } from '../data/api';
+import { errorMessage, fetchClosedOpportunities, fetchOpenOpportunities, fetchPrioritiesFor, LeadBrief, saveOpportunity } from '../data/api';
+import { LeadLinks } from '../components/ui';
+import { PriorityDot } from '../components/Priority';
 import type { OppStage, OpportunityView } from '../data/types';
 import { OPEN_OPP_STAGES, OPP_DEFAULT_PROBABILITY, OPP_STAGE_LABEL } from '../data/types';
 import { DealDrawer } from '../components/DealDrawer';
@@ -20,11 +22,13 @@ function closeClass(day: string | null): string {
 
 function OppCard({
   o,
+  brief,
   onOpen,
   onDragStart,
   onMove,
 }: {
   o: OpportunityView;
+  brief?: LeadBrief;
   onOpen: () => void;
   onDragStart: (e: DragEvent) => void;
   onMove: (dir: -1 | 1) => void;
@@ -52,7 +56,10 @@ function OppCard({
       aria-label={`${o.lead_name}, ${fmtEur(Number(o.commission_eur ?? 0))} commission. Enter opens the deal; Alt and arrow keys move it to another stage.`}
     >
       <div className="opp-card-head">
-        <strong>{o.lead_name}</strong>
+        <strong>
+          <PriorityDot priority={brief?.priority} />
+          {o.lead_name}
+        </strong>
         <span className="muted small num">{o.probability} %</span>
       </div>
       {o.brand && <div className="muted small">{displayBrand(o.brand)}</div>}
@@ -70,6 +77,7 @@ function OppCard({
           {o.next_step_at ? ` · ${fmtDateTime(o.next_step_at)}` : ''}
         </div>
       )}
+      <LeadLinks hubspotId={o.hubspot_record_id ?? brief?.hubspot_record_id ?? null} website={null} name={o.lead_name} phone={brief?.phone} />
     </li>
   );
 }
@@ -77,6 +85,10 @@ function OppCard({
 export function OpportunitiesPage() {
   const { brand, period } = useFilters();
   const open = useAsync(() => fetchOpenOpportunities(brand), [brand]);
+  const briefs = useAsync(
+    () => (open.data ? fetchPrioritiesFor(open.data.map((o) => o.lead_key)) : Promise.resolve(new Map<string, LeadBrief>())),
+    [open.data],
+  );
   const range = periodRange(period);
   const closed = useAsync(() => fetchClosedOpportunities(range, brand), [brand, range.from, range.to]);
 
@@ -231,6 +243,7 @@ export function OpportunitiesPage() {
                       <OppCard
                         key={o.id}
                         o={o}
+                        brief={briefs.data?.get(o.lead_key)}
                         onOpen={() => openDrawer(o)}
                         onMove={(dir) => moveBy(o, dir)}
                         onDragStart={(e) => {
