@@ -23,7 +23,7 @@ import type {
   Stage,
 } from './types';
 import { brandValues, NO_BRAND, orderBrands, STAGES } from './types';
-import type { LeadRead, LeadReadPayload, Priority, PriorityRow, QuickList, SetPriorityPayload } from './types';
+import type { Briefing, DailyGoals, DailyGoalsPayload, LeadRead, LeadReadPayload, Priority, PriorityRow, QuickList, SetPriorityPayload } from './types';
 import { PRIORITIES } from './types';
 import { addDays, amsDate, DateRange, rangeInstants, startOfDayInstant, startOfWeek } from '../lib/time';
 
@@ -909,4 +909,54 @@ export async function fetchSalesHero(brand: string | null): Promise<SalesHero> {
     goalSales: goal('deals'),
     goalCommission: goal('commission_eur'),
   };
+}
+
+// ---- Daily briefing ---------------------------------------------------------------------
+
+function arr<T>(v: unknown): T[] {
+  return Array.isArray(v) ? (v as T[]) : [];
+}
+
+/** Everything for one day in one call, so pop-up, page and report always agree. */
+export async function fetchBriefing(day?: string): Promise<Briefing> {
+  const raw = check(await supabase.rpc('get_day_briefing', day ? { p_day: day } : {})) as Partial<Briefing> | null;
+  if (!raw) throw new Error('The briefing came back empty.');
+  const money = (raw.money ?? {}) as Partial<Briefing['money']>;
+  return {
+    ...(raw as Briefing),
+    done: { ...ZERO_DONE, ...(raw.done ?? {}) },
+    sales_items: arr(raw.sales_items),
+    agenda: arr<Briefing['agenda'][number]>(raw.agenda).sort((a, b) => (a.due_at ?? '').localeCompare(b.due_at ?? '')),
+    tomorrow: arr(raw.tomorrow),
+    attention: arr(raw.attention),
+    call_first: arr(raw.call_first),
+    money: { count: money.count ?? 0, commission_eur: money.commission_eur ?? 0, weighted_eur: money.weighted_eur ?? 0, deals: arr(money.deals) },
+    goals: raw.goals ?? null,
+    suggested_goals: raw.suggested_goals ?? { calls: 0, follow_ups: 0, opportunities: 0, sales: 0 },
+  };
+}
+
+const ZERO_DONE: Briefing['done'] = {
+  calls: 0,
+  talk_seconds: 0,
+  conversations: 0,
+  follow_ups: 0,
+  mails_sent: 0,
+  no_answer: 0,
+  not_interested: 0,
+  opportunities: 0,
+  leads_touched: 0,
+  sales: 0,
+  commission_eur: 0,
+  value_eur: 0,
+};
+
+/** Saves today's goals (or `day`'s); only the keys present change. Returns the row. */
+export async function setDailyGoals(payload: DailyGoalsPayload): Promise<DailyGoals> {
+  return check(await supabase.rpc('set_daily_goals', { payload })) as DailyGoals;
+}
+
+/** Today's goals, always re-read: the HubSpot card can change them too. */
+export async function fetchTodayGoals(): Promise<DailyGoals | null> {
+  return (check(await supabase.rpc('get_today_goals')) as DailyGoals | null) ?? null;
 }

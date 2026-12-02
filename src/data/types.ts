@@ -468,3 +468,110 @@ export const CONVERSATION_OUTCOMES: Outcome[] = [
   'successful_sale',
   'transfer_customer',
 ];
+
+// ---- Daily briefing (get_day_briefing) ---------------------------------------------
+
+export type AgendaStatus = 'open' | 'overdue' | 'no_answer' | 'talked' | 'moved' | 'deal' | 'won' | 'lost';
+
+export interface BriefingDone {
+  calls: number;
+  talk_seconds: number;
+  conversations: number;
+  follow_ups: number;
+  mails_sent: number;
+  no_answer: number;
+  not_interested: number;
+  opportunities: number;
+  leads_touched: number;
+  /** Product units sold. */
+  sales: number;
+  commission_eur: number;
+  value_eur: number;
+}
+
+export interface BriefingContact {
+  lead_name: string;
+  lead_key: string;
+  phone: string | null;
+  hubspot_record_id: string | null;
+  priority: Priority | null;
+  potential_eur: number | null;
+}
+
+export interface AgendaItem extends BriefingContact {
+  item: 'callback' | 'next_step';
+  due_at: string;
+  planned_at: string | null;
+  /** Planned that morning for later that day. */
+  planned_same_day: boolean;
+  plan_note: string | null;
+  planned_as: string | null;
+  status: AgendaStatus;
+  /** talked, moved, deal, won or lost. */
+  done: boolean;
+  result_text: string | null;
+  result_at: string | null;
+  moved_to: string | null;
+  /** Voicemail / no answer since planned. */
+  misses: number;
+}
+
+export interface TomorrowItem extends BriefingContact {
+  due_at: string;
+  item: 'callback' | 'next_step';
+  note: string | null;
+}
+
+export interface AttentionItem extends BriefingContact {
+  reason: string;
+  misses: number;
+  last_conversation_at: string | null;
+}
+
+export interface CallFirstItem extends BriefingContact {
+  reason: string;
+  score10: number | null;
+}
+
+export interface MoneyDeal {
+  lead_name: string;
+  stage: OppStage;
+  probability: number;
+  products: string | null;
+  commission_eur: number;
+  weighted_eur: number;
+  expected_close: string | null;
+  next_step: string | null;
+  next_step_at: string | null;
+  phone: string | null;
+  hubspot_record_id: string | null;
+  lead_key?: string;
+}
+
+export interface DailyGoals {
+  day: string;
+  calls: number | null;
+  follow_ups: number | null;
+  opportunities: number | null;
+  sales: number | null;
+  commission_eur: number | null;
+  focus: string | null;
+}
+
+export interface Briefing {
+  day: string;
+  next_day: string;
+  generated_at: string;
+  done: BriefingDone;
+  sales_items: { lead_name: string; product: string; qty: number; commission_eur: number }[];
+  agenda: AgendaItem[];
+  tomorrow: TomorrowItem[];
+  attention: AttentionItem[];
+  call_first: CallFirstItem[];
+  money: { count: number; commission_eur: number; weighted_eur: number; deals: MoneyDeal[] };
+  goals: DailyGoals | null;
+  suggested_goals: { calls: number; follow_ups: number; opportunities: number; sales: number };
+}
+
+/** set_daily_goals(payload): only keys present change. */
+export type DailyGoalsPayload = Partial<Omit<DailyGoals, 'day'>> & { day?: string };
