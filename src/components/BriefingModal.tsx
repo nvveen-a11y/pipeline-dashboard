@@ -2,6 +2,7 @@ import { FormEvent, KeyboardEvent, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { errorMessage, fetchTodayGoals, setDailyGoals } from '../data/api';
 import type { Briefing, DailyGoals } from '../data/types';
+import { OPP_STAGE_LABEL } from '../data/types';
 import { useBriefing } from '../lib/briefing';
 import { fmtEur, fmtInt, fmtLongDate, fmtTime, parseNumber, toInputNumber } from '../lib/format';
 import { firstName } from '../lib/profile';
@@ -44,7 +45,7 @@ function Step1({ b, onGoals, onFull }: { b: Briefing; onGoals: () => void; onFul
       rows: b.agenda.slice(0, 4).map((a) => ({ key: `a${a.lead_key}${a.due_at}`, name: a.lead_name, prio: a.priority, text: `${fmtTime(a.due_at)} · ${a.plan_note || a.planned_as || (a.item === 'callback' ? 'Call back' : 'Next step')}`, eur: a.potential_eur })),
     },
     { title: 'Call these first', rows: b.call_first.slice(0, 4).map((c) => ({ key: `c${c.lead_key}`, name: c.lead_name, prio: c.priority, text: c.reason, eur: c.potential_eur })) },
-    { title: 'Money within reach', rows: b.money.deals.slice(0, 4).map((d, i) => ({ key: `m${i}${d.lead_name}`, name: d.lead_name, text: `${d.stage} · ${d.probability} %${d.products ? ` · ${d.products}` : ''}`, eur: d.weighted_eur })) },
+    { title: 'Money within reach', rows: b.money.deals.slice(0, 4).map((d, i) => ({ key: `m${i}${d.lead_name}`, name: d.lead_name, text: `${OPP_STAGE_LABEL[d.stage] ?? d.stage} · ${d.probability} %${d.products ? ` · ${d.products}` : ''}`, eur: d.weighted_eur })) },
     { title: 'Needs your attention', rows: b.attention.slice(0, 4).map((a) => ({ key: `n${a.lead_key}`, name: a.lead_name, prio: a.priority, text: a.reason, eur: a.potential_eur })) },
   ];
   return (

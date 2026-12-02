@@ -306,7 +306,7 @@ export function CloseDayPage() {
               )}
             </section>
 
-            <section className="rsec" aria-labelledby="r-comment">
+            <section className="rsec">
               <h2 id="r-comment" className="eyebrow">
                 <label htmlFor="comment">Comment for my manager</label>
               </h2>

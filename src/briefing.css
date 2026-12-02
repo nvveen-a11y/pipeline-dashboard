@@ -12,7 +12,7 @@
 .serif { font-family: var(--serif); font-weight: 600; letter-spacing: -0.01em; }
 .prestige .num, .prestige-page .num { font-variant-numeric: tabular-nums lining-nums; }
 .prestige .eyebrow, .pmodal .eyebrow {
-  font-variant: all-small-caps; letter-spacing: 0.14em; font-size: 13px; color: #6b6556; font-weight: 600; margin: 0;
+  text-transform: uppercase; letter-spacing: 0.14em; font-size: 11px; color: #6b6556; font-weight: 600; margin: 0;
 }
 .gold-rule { height: 1px; background: linear-gradient(90deg, transparent, var(--p-rule) 12%, var(--p-rule) 88%, transparent); margin: 28px 0; }
 .nav-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--p-gold); margin-left: 6px; vertical-align: 2px; box-shadow: 0 0 0 2px rgba(201, 165, 74, 0.25); }
