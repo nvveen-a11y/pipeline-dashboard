@@ -147,3 +147,27 @@ export function fmtPhone(raw: string | null | undefined): string {
 export function telHref(raw: string): string {
   return `tel:${raw.replace(/[^\d+]/g, '')}`;
 }
+
+const timeFmt = new Intl.DateTimeFormat('nl-NL', { timeZone: TZ, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+
+/** "15:00" in Amsterdam time. */
+export function fmtTime(iso: string | null | undefined): string {
+  if (!iso) return '–';
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? '–' : timeFmt.format(d);
+}
+
+const longDateFmt = new Intl.DateTimeFormat('nl-NL', { timeZone: TZ, weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+
+/** "dinsdag 2 december 2026" for a 'YYYY-MM-DD' day. */
+export function fmtLongDate(day: string): string {
+  return longDateFmt.format(new Date(`${day}T12:00:00Z`));
+}
+
+/** "1 u 25 min" / "25 min" for talk time. */
+export function fmtTalk(seconds: number | null | undefined): string {
+  const s = Math.max(0, Math.round(seconds ?? 0));
+  const h = Math.floor(s / 3600);
+  const m = Math.round((s % 3600) / 60);
+  return h ? `${h} u ${m} min` : `${m} min`;
+}
