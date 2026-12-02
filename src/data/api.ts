@@ -857,3 +857,56 @@ export async function fetchSalesSummary(range: DateRange, brand: string | null):
     value: rows.reduce((s, r) => s + Number(r.price_eur ?? 0), 0),
   };
 }
+
+// ---- Sales hero (Today) -----------------------------------------------------------------
+
+export interface SalesHero {
+  /** Products sold this month (v_deals_daily.sales). */
+  sales: number;
+  commission: number;
+  value: number;
+  /** Sales per day this month, up to today. */
+  perDay: { day: string; sales: number }[];
+  /** Sales last month up to the same day of the month. */
+  lastMonthToDate: number;
+  goalSales: number | null;
+  goalCommission: number | null;
+}
+
+export async function fetchSalesHero(brand: string | null): Promise<SalesHero> {
+  const today = amsDate();
+  const monthStart = `${today.slice(0, 8)}01`;
+  const prevStart = (() => {
+    const [y, m] = today.split('-').map(Number);
+    return new Date(Date.UTC(y, m - 2, 1)).toISOString().slice(0, 10);
+  })();
+  const prevEnd = addDays(monthStart, -1);
+  const dayOfMonth = Number(today.slice(8, 10));
+  const prevSameDay = addDays(prevStart, dayOfMonth - 1);
+  const prevTo = prevSameDay < prevEnd ? prevSameDay : prevEnd;
+
+  const [rows, prevRows, goals] = await Promise.all([
+    fetchDealsDaily({ from: monthStart, to: today }, brand),
+    fetchDealsDaily({ from: prevStart, to: prevTo }, brand),
+    fetchGoals(),
+  ]);
+  const perDay: { day: string; sales: number }[] = [];
+  for (let d = monthStart; d <= today; d = addDays(d, 1)) perDay.push({ day: d, sales: 0 });
+  for (const r of rows) {
+    const p = perDay.find((x) => x.day === r.day);
+    if (p) p.sales += Number(r.sales ?? 0);
+  }
+  const goal = (m: string) => {
+    const g = goals.find((x) => x.period === 'month' && x.metric === m);
+    return g && Number(g.target) > 0 ? Number(g.target) : null;
+  };
+  return {
+    sales: rows.reduce((s, r) => s + Number(r.sales ?? 0), 0),
+    commission: rows.reduce((s, r) => s + Number(r.commission_eur ?? 0), 0),
+    value: rows.reduce((s, r) => s + Number(r.value_eur ?? 0), 0),
+    perDay,
+    lastMonthToDate: prevRows.reduce((s, r) => s + Number(r.sales ?? 0), 0),
+    goalSales: goal('deals'),
+    goalCommission: goal('commission_eur'),
+  };
+}

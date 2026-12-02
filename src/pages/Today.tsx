@@ -14,9 +14,9 @@ import {
   fetchOpenPipelineSummary,
   fetchPriorityCounts,
   fetchQuickListCounts,
-  fetchSalesSummary,
 } from '../data/api';
 import { PriorityDot } from '../components/Priority';
+import { SalesHero } from '../components/SalesHero';
 import type { GoalMetric, GoalRow, OpportunityView, PipelineRow } from '../data/types';
 import { OPP_STAGE_LABEL } from '../data/types';
 import { DealDrawer } from '../components/DealDrawer';
@@ -203,32 +203,6 @@ function CriticalNow({ onOpen, reloadKey }: { onOpen: (l: PipelineRow) => void; 
   );
 }
 
-/** Products sold this month: each product (and each unit) counts as one sale. */
-function SalesThisMonthCard() {
-  const { brand } = useFilters();
-  const navigate = useNavigate();
-  const today = amsDate();
-  const q = useAsync(() => fetchSalesSummary({ from: startOfMonth(today), to: today }, brand), [brand, today]);
-  return (
-    <button type="button" className="card kpi kpi-slim kpi-link kpi-sales" onClick={() => navigate('/earned')} aria-label="Sales this month: go to Earned">
-      <span className="kpi-label">Sales this month</span>
-      {q.loading && !q.data ? (
-        <span className="skeleton skeleton-line" style={{ width: '60%' }} />
-      ) : q.error ? (
-        <span className="goal-bad small">{q.error}</span>
-      ) : (
-        <>
-          <span className="kpi-value num">{fmtInt(q.data?.sales)}</span>
-          <span className="kpi-sub">{q.data?.sales === 1 ? 'product sold' : 'products sold'}</span>
-          <span className="kpi-avg">
-            {fmtEur(q.data?.commission)} commission · value {fmtEur(q.data?.value)}
-          </span>
-        </>
-      )}
-    </button>
-  );
-}
-
 function OpenPipelineCard() {
   const { brand } = useFilters();
   const navigate = useNavigate();
@@ -378,11 +352,11 @@ export function TodayPage() {
       <h1 className="page-title">
         Today{period !== 'today' && <span className="muted"> · {periodLabel(period).toLowerCase()}</span>}
       </h1>
+      <SalesHero />
       <PlanForToday reloadKey={callKey} />
       {q.error && <ErrorBox message={q.error} onRetry={q.reload} />}
 
       <div className="kpi-grid">
-        <SalesThisMonthCard />
         <KpiCard
           label="Dials"
           loading={loading}
