@@ -9,6 +9,7 @@ import { BriefingPage } from './pages/Briefing';
 import { CloseDayPage } from './pages/CloseDay';
 import { BriefingModal } from './components/BriefingModal';
 import { BriefingProvider } from './lib/briefing';
+import { LiveProvider } from './lib/live';
 import { InsightsPage } from './pages/Insights';
 import { OpportunitiesPage } from './pages/Opportunities';
 import { PipelinePage } from './pages/Pipeline';
@@ -28,6 +29,7 @@ function Shell() {
   if (!session) return <SignInPage />;
   return (
     // Keyed on the user so filters and caches reset when someone else signs in.
+    <LiveProvider>
     <FiltersProvider key={session.user.id}>
       <BriefingProvider>
       <a href="#main" className="skip-link" onClick={(e) => { e.preventDefault(); document.getElementById('main')?.focus(); }}>
@@ -50,6 +52,7 @@ function Shell() {
       <BriefingModal />
       </BriefingProvider>
     </FiltersProvider>
+    </LiveProvider>
   );
 }
 

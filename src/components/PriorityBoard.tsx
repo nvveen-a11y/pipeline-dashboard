@@ -122,7 +122,7 @@ export function PriorityBoard({
   onOpen: (r: PriorityRow) => void;
   onChanged: () => void;
 }) {
-  const q = useAsync(() => fetchPriorityBoard(brand, search, list, priorities, PER_COLUMN), [brand, search, list, priorities.join(','), reloadKey]);
+  const q = useAsync(() => fetchPriorityBoard(brand, search, list, priorities, PER_COLUMN), [brand, search, list, priorities.join(','), reloadKey], { live: true });
   const [cols, setCols] = useState<Record<Priority, PriorityRow[]> | null>(null);
   const [over, setOver] = useState<Priority | null>(null);
   const [err, setErr] = useState<string | null>(null);

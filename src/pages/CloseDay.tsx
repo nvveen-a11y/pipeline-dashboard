@@ -95,7 +95,8 @@ export function CloseDayPage() {
   const today = amsDate();
   const dayParam = params.get('day');
   const day = dayParam && /^\d{4}-\d{2}-\d{2}$/.test(dayParam) && dayParam <= today ? dayParam : today;
-  const q = useAsync(() => fetchBriefing(day), [day]);
+  // Today's report keeps updating; earlier days are final.
+  const q = useAsync(() => fetchBriefing(day), [day], { live: day === today });
   const { session } = useSession();
   const name = displayName(session?.user.email) || 'Account manager';
   const managerEmail = getProfile().managerEmail.trim();

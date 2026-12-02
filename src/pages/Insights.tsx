@@ -48,6 +48,7 @@ export function InsightsPage() {
   const q = useAsync(
     () => Promise.all([fetchDaily(range, brand), fetchDealsDaily(range, brand), fetchInsightEvents(range, brand)]),
     [brand, range.from, range.to],
+    { live: true },
   );
 
   const calc = useMemo(() => {

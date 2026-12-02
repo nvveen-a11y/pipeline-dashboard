@@ -570,3 +570,17 @@ th.num .sort-btn { justify-content: flex-end; }
   .contact-compact .hs-btn, .contact-compact .phone-link { padding: 5px 7px; border-radius: 6px; border: 1px solid var(--divider); }
   .contact-compact .copy-btn { display: none; }
 }
+
+/* ---- Live refresh indicator ---- */
+.live-status {
+  display: inline-flex; align-items: center; gap: 6px; background: transparent; border: 1px solid rgba(255, 255, 255, 0.2);
+  color: rgba(255, 255, 255, 0.8); border-radius: 999px; padding: 3px 10px; font-size: 12px; cursor: pointer; font-variant-numeric: tabular-nums;
+}
+.live-status:hover { border-color: rgba(255, 255, 255, 0.6); color: #fff; }
+.live-status:focus-visible { box-shadow: 0 0 0 3px var(--signal); }
+.live-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--signal); box-shadow: 0 0 0 0 rgba(88, 252, 115, 0.6); animation: live-pulse 2.4s ease-out infinite; }
+.live-status.is-failing { border-color: #f5a524; color: #ffd591; }
+.live-status.is-failing .live-dot { background: #f5a524; animation: none; }
+@keyframes live-pulse { 0% { box-shadow: 0 0 0 0 rgba(88, 252, 115, 0.55); } 70% { box-shadow: 0 0 0 6px rgba(88, 252, 115, 0); } 100% { box-shadow: 0 0 0 0 rgba(88, 252, 115, 0); } }
+@media (prefers-reduced-motion: reduce) { .live-dot { animation: none; } }
+@media (max-width: 560px) { .live-status { display: none; } }

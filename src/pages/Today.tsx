@@ -65,7 +65,7 @@ function reasonFor(item: CallNextItem): string {
 
 function CallNext({ onOpen, onOpenDeal }: { onOpen: (l: PipelineRow) => void; onOpenDeal: (o: OpportunityView) => void }) {
   const { brand } = useFilters();
-  const q = useAsync(() => fetchCallNext(brand), [brand]);
+  const q = useAsync(() => fetchCallNext(brand), [brand], { live: true });
   return (
     <Card title="Call next" action={<Link to="/pipeline">Full pipeline</Link>}>
       {q.loading && !q.data ? (
@@ -128,7 +128,7 @@ function CallNext({ onOpen, onOpenDeal }: { onOpen: (l: PipelineRow) => void; on
 /** "Start with 3 critical, then 5 hot · 4 follow-ups due" — same counts as the Pipeline chips. */
 function PlanForToday({ reloadKey }: { reloadKey: number }) {
   const { brand } = useFilters();
-  const q = useAsync(() => Promise.all([fetchPriorityCounts(brand), fetchQuickListCounts(brand, '')]), [brand, reloadKey]);
+  const q = useAsync(() => Promise.all([fetchPriorityCounts(brand), fetchQuickListCounts(brand, '')]), [brand, reloadKey], { live: true });
   if (q.error) return <ErrorBox message={q.error} onRetry={q.reload} />;
   if (!q.data) return <p className="plan-line"><span className="skeleton skeleton-inline" style={{ width: 320 }} /></p>;
   const [p, lists] = q.data;
@@ -160,7 +160,7 @@ function PlanForToday({ reloadKey }: { reloadKey: number }) {
 
 function CriticalNow({ onOpen, reloadKey }: { onOpen: (l: PipelineRow) => void; reloadKey: number }) {
   const { brand } = useFilters();
-  const q = useAsync(() => fetchCriticalNow(brand, 7), [brand, reloadKey]);
+  const q = useAsync(() => fetchCriticalNow(brand, 7), [brand, reloadKey], { live: true });
   return (
     <Card
       title={
@@ -206,7 +206,7 @@ function CriticalNow({ onOpen, reloadKey }: { onOpen: (l: PipelineRow) => void; 
 function OpenPipelineCard() {
   const { brand } = useFilters();
   const navigate = useNavigate();
-  const q = useAsync(() => fetchOpenPipelineSummary(brand), [brand]);
+  const q = useAsync(() => fetchOpenPipelineSummary(brand), [brand], { live: true });
   return (
     <button type="button" className="card kpi kpi-slim kpi-link" onClick={() => navigate('/opportunities')} aria-label="Open pipeline: go to opportunities">
       <span className="kpi-label">Open pipeline</span>
@@ -229,7 +229,7 @@ function OpenPipelineCard() {
 
 function ClosingThisWeek({ onOpen, reloadKey }: { onOpen: (l: PipelineRow) => void; reloadKey: number }) {
   const { brand } = useFilters();
-  const q = useAsync(() => Promise.all([fetchMoneyTop(brand, 5), fetchMoneySummary(brand)]), [brand, reloadKey]);
+  const q = useAsync(() => Promise.all([fetchMoneyTop(brand, 5), fetchMoneySummary(brand)]), [brand, reloadKey], { live: true });
   const [rows, sum] = q.data ?? [[], null];
   return (
     <Card
@@ -311,6 +311,7 @@ export function TodayPage() {
         fetchGoals(),
       ]),
     [brand, fetchFrom, today],
+    { live: true },
   );
 
   const calc = useMemo(() => {

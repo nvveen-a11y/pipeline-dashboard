@@ -68,7 +68,7 @@ function TimelineItem({ e }: { e: TimelineEvent }) {
 
 /** The lead's full timeline from `events`, newest first. Change `reloadKey` to refetch. */
 export function Timeline({ leadKey, reloadKey = 0 }: { leadKey: string; reloadKey?: number }) {
-  const events = useAsync(() => fetchLeadEvents(leadKey), [leadKey, reloadKey]);
+  const events = useAsync(() => fetchLeadEvents(leadKey), [leadKey, reloadKey], { live: true });
   if (events.loading && !events.data) return <Loading lines={5} />;
   if (events.error) return <ErrorBox message={events.error} onRetry={events.reload} />;
   if (!events.data?.length) {

@@ -4,9 +4,10 @@ import type { Briefing } from '../data/types';
 import { amsDate } from './time';
 import { storageGet, storageSet } from './profile';
 import { useAsync } from './useAsync';
+import { useLive } from './live';
 
 interface BriefingCtx {
-  /** Today's briefing, refreshed every 60 seconds. */
+  /** Today's briefing, refreshed with the dashboard (every minute). */
   data: Briefing | undefined;
   error: string | null;
   loading: boolean;
@@ -21,23 +22,22 @@ const Ctx = createContext<BriefingCtx | null>(null);
 const seenKey = (day: string) => `briefing-seen:${day}`;
 
 export function BriefingProvider({ children }: { children: ReactNode }) {
-  const q = useAsync(() => fetchBriefing(), []);
+  const { tick } = useLive();
+  // The briefing is for "today": when the date rolls over (dashboard left open
+  // overnight), it re-reads for the new day.
+  const today = amsDate();
+  const q = useAsync(() => fetchBriefing(), [today], { live: true });
   const { reload } = q;
   const [modalStep, setModalStep] = useState<1 | 2 | null>(null);
 
+  // First dashboard open of the day: show the morning pop-up once. Checked again on
+  // every refresh, so a dashboard left open overnight greets you the next morning.
   useEffect(() => {
-    const id = window.setInterval(reload, 60_000);
-    return () => window.clearInterval(id);
-  }, [reload]);
-
-  // First dashboard open of the day: show the morning pop-up once.
-  useEffect(() => {
-    const today = amsDate();
     if (!storageGet(seenKey(today))) {
       storageSet(seenKey(today), '1');
       setModalStep(1);
     }
-  }, []);
+  }, [today, tick]);
 
   const openModal = useCallback((step: 1 | 2) => setModalStep(step), []);
   const closeModal = useCallback(() => setModalStep(null), []);

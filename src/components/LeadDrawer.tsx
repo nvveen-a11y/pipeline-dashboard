@@ -12,7 +12,7 @@ import { Timeline } from './Timeline';
 import { BrandChip, Empty, ErrorBox, LeadLinks, Loading, ScorePill, StageBadge } from './ui';
 
 function DealBlock({ leadName, onOpen }: { leadName: string; onOpen: () => void }) {
-  const opp = useAsync(() => fetchOpportunity(leadName), [leadName]);
+  const opp = useAsync(() => fetchOpportunity(leadName), [leadName], { live: true });
   if (opp.loading && !opp.data) return <Loading lines={2} />;
   if (opp.error) return <ErrorBox message={opp.error} onRetry={opp.reload} />;
   const o = opp.data;
@@ -86,7 +86,7 @@ export function LeadDrawer({
   onClose: () => void;
   onChanged?: () => void;
 }) {
-  const deals = useAsync(() => fetchLeadDeals(lead.lead_key), [lead.lead_key]);
+  const deals = useAsync(() => fetchLeadDeals(lead.lead_key), [lead.lead_key], { live: true });
   const [dealOpen, setDealOpen] = useState(false);
   const [dealErr, setDealErr] = useState<string | null>(null);
   const [version, setVersion] = useState(0);

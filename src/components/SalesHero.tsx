@@ -1,4 +1,3 @@
-import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { Area, AreaChart, ResponsiveContainer, Tooltip } from 'recharts';
 import { fetchSalesHero } from '../data/api';
@@ -9,16 +8,11 @@ import { useAsync } from '../lib/useAsync';
 import { useCountUp } from '../lib/useCountUp';
 import { ErrorBox } from './ui';
 
-/** Sales this month, front and centre. Refreshes every 60 seconds; counts up when a sale lands. */
+/** Sales this month, front and centre. Refreshes every minute; counts up when a sale lands. */
 export function SalesHero() {
   const { brand } = useFilters();
-  const q = useAsync(() => fetchSalesHero(brand), [brand]);
-  const { reload } = q;
-
-  useEffect(() => {
-    const id = window.setInterval(reload, 60_000);
-    return () => window.clearInterval(id);
-  }, [reload]);
+  // Refreshes with the dashboard's shared clock (every minute, and when you come back to the tab).
+  const q = useAsync(() => fetchSalesHero(brand), [brand], { live: true });
 
   const h = q.data;
   const { value: shown, bumped } = useCountUp(h?.sales);

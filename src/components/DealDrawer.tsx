@@ -73,7 +73,7 @@ export function DealDrawer({ leadName, brand, hubspotId, onClose, onChanged, onB
   const [key, setKey] = useState(leadName.trim());
   const opp = useAsync(() => (key ? fetchOpportunity(key) : Promise.resolve(null)), [key]);
   const catalog = useAsync(() => fetchProducts(true), []);
-  const leadRow = useAsync(() => (key ? fetchPriorityRow(key.toLowerCase()) : Promise.resolve(null)), [key]);
+  const leadRow = useAsync(() => (key ? fetchPriorityRow(key.toLowerCase()) : Promise.resolve(null)), [key], { live: true });
   const [form, setForm] = useState<FormState>(() => toForm(leadName, null));
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);

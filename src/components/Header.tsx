@@ -5,6 +5,8 @@ import { useSession } from '../lib/session';
 import { PERIODS } from '../lib/time';
 import { NO_BRAND } from '../data/types';
 import { openAgendaCount, useBriefing } from '../lib/briefing';
+import { useLive } from '../lib/live';
+import { fmtTime } from '../lib/format';
 
 const NAV = [
   { to: '/briefing', label: 'Briefing' },
@@ -21,6 +23,7 @@ export function Header() {
   const { session } = useSession();
   const { data: briefing } = useBriefing();
   const openItems = openAgendaCount(briefing);
+  const { lastRefresh, failing, refreshNow } = useLive();
 
   return (
     <header className="app-header no-print">
@@ -41,6 +44,17 @@ export function Header() {
           ))}
         </nav>
         <div className="header-user">
+          <button
+            type="button"
+            className={`live-status ${failing ? 'is-failing' : ''}`}
+            onClick={refreshNow}
+            title={failing ? 'Could not reach Supabase: retrying every minute. Click to try now.' : 'Updates every minute. Click to refresh now.'}
+          >
+            <span className="live-dot" aria-hidden="true" />
+            {failing ? 'Offline · retrying' : `Updated ${fmtTime(lastRefresh.toISOString())}`}
+            <span aria-hidden="true">↻</span>
+            <span className="sr-only"> (refresh now)</span>
+          </button>
           <span className="header-email" title={session?.user.email ?? ''}>
             {session?.user.email}
           </span>

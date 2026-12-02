@@ -13,7 +13,7 @@ const SOURCE_LABEL = { auto: 'Automatic', manual: 'Set by you', escalated: 'Esca
  * Saves optimistically, then re-reads the row from v_priority so computed fields are fresh.
  */
 export function PriorityBlock({ leadName, leadKey, onChanged }: { leadName: string; leadKey: string; onChanged?: () => void }) {
-  const row = useAsync(() => fetchPriorityRow(leadKey), [leadKey]);
+  const row = useAsync(() => fetchPriorityRow(leadKey), [leadKey], { live: true });
   const [optimistic, setOptimistic] = useState<{ manual: Priority | null; escalate: boolean } | null>(null);
   const [escalate, setEscalate] = useState<boolean | null>(null);
   const [status, setStatus] = useState<{ kind: 'saving' | 'saved' | 'error'; text: string } | null>(null);

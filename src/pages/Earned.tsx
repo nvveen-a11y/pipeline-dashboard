@@ -85,6 +85,7 @@ export function EarnedPage() {
       return [...r, prio] as const;
     },
     [brand, month],
+    { live: true },
   );
 
   const calc = useMemo(() => {

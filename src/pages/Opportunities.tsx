@@ -84,13 +84,14 @@ function OppCard({
 
 export function OpportunitiesPage() {
   const { brand, period } = useFilters();
-  const open = useAsync(() => fetchOpenOpportunities(brand), [brand]);
+  const open = useAsync(() => fetchOpenOpportunities(brand), [brand], { live: true });
   const briefs = useAsync(
     () => (open.data ? fetchPrioritiesFor(open.data.map((o) => o.lead_key)) : Promise.resolve(new Map<string, LeadBrief>())),
     [open.data],
+    { live: true },
   );
   const range = periodRange(period);
-  const closed = useAsync(() => fetchClosedOpportunities(range, brand), [brand, range.from, range.to]);
+  const closed = useAsync(() => fetchClosedOpportunities(range, brand), [brand, range.from, range.to], { live: true });
 
   const [items, setItems] = useState<OpportunityView[]>([]);
   const [search, setSearch] = useState('');

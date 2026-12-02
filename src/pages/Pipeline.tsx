@@ -92,12 +92,13 @@ export function PipelinePage() {
   useEffect(() => setPage(0), [brand, stage, list, search, sort, ascending, pKey]);
   useEffect(() => setSort(null), [list]);
 
-  const summary = useAsync(() => fetchStageSummary(brand), [brand]);
-  const counts = useAsync(() => fetchQuickListCounts(brand, search, priorities), [brand, search, pKey]);
-  const prioCounts = useAsync(() => fetchPriorityCounts(brand, search, list), [brand, search, list]);
+  const summary = useAsync(() => fetchStageSummary(brand), [brand], { live: true });
+  const counts = useAsync(() => fetchQuickListCounts(brand, search, priorities), [brand, search, pKey], { live: true });
+  const prioCounts = useAsync(() => fetchPriorityCounts(brand, search, list), [brand, search, list], { live: true });
   const money = useAsync(
     () => (list === 'money' ? fetchMoneySummary(brand, search, priorities) : Promise.resolve(null)),
     [brand, search, list, pKey],
+    { live: true },
   );
   const table = useAsync(
     () =>
@@ -105,6 +106,7 @@ export function PipelinePage() {
         ? Promise.resolve(null)
         : fetchPipelinePage({ brand, stage, list, priorities, search, sort, ascending, page }),
     [brand, stage, list, search, sort, ascending, page, pKey, view],
+    { live: true },
   );
 
   // A quick list and a stage filter are exclusive, so the chip counts always match the table.

@@ -48,7 +48,7 @@ export function FiltersProvider({ children }: { children: ReactNode }) {
     const p = read(PERIOD_KEY);
     return isPeriod(p) ? p : 'today';
   });
-  const brands = useAsync(fetchBrands, []);
+  const brands = useAsync(fetchBrands, [], { live: true });
 
   const setBrand = useCallback((b: string | null) => {
     setBrandState(b);
