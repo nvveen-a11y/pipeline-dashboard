@@ -93,11 +93,12 @@ function inList(values: string[]): string {
  * Applies the global brand filter. "Online Essentials EU" also matches the older
  * values Telenet and OE Belgium; NO_BRAND matches leads without a brand.
  */
-type BrandFilterable = { in(c: string, v: string[]): unknown; is(c: string, v: null): unknown };
-function withBrand<T>(q: T, brand: string | null): T {
+type BrandFilterable = { in(c: string, v: string[]): unknown; is(c: string, v: null): unknown; or(f: string): unknown };
+function withBrand<T>(q: T, brand: string | null, unknownLabel = false): T {
   if (!brand) return q;
   const f = q as unknown as BrandFilterable;
-  return (brand === NO_BRAND ? f.is('brand', null) : f.in('brand', brandValues(brand))) as T;
+  if (brand === NO_BRAND) return (unknownLabel ? f.or('brand.is.null,brand.eq.Unknown') : f.is('brand', null)) as T;
+  return f.in('brand', brandValues(brand)) as T;
 }
 
 // ---- Auth --------------------------------------------------------------------
@@ -165,10 +166,11 @@ export function fetchDealsDaily(range: DateRange, brand: string | null): Promise
   return fetchAll<DealsDailyRow>((from, to) => {
     let q = supabase
       .from('v_deals_daily')
-      .select('day,brand,deals,commission_eur')
+      .select('day,brand,deals,commission_eur,sales,value_eur')
       .gte('day', range.from)
       .lte('day', range.to);
-    q = withBrand(q, brand);
+    // v_deals_daily labels a missing brand "Unknown".
+    q = withBrand(q, brand, true);
     return q.order('day').order('brand').range(from, to);
   });
 }

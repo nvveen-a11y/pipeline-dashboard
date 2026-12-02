@@ -1,7 +1,8 @@
 import { ReactNode } from 'react';
 import type { Stage } from '../data/types';
 import { displayBrand, STAGE_LABEL } from '../data/types';
-import { hubspotUrl, PAGE_SIZE, websiteUrl } from '../data/api';
+import { PAGE_SIZE } from '../data/api';
+import { ContactLinks } from './Contact';
 import { fmtInt } from '../lib/format';
 import type { GoalStatus } from '../lib/metrics';
 
@@ -115,41 +116,15 @@ export function Progress({ value, target, status }: { value: number; target: num
   );
 }
 
-export function LeadLinks({
-  hubspotId,
-  website,
-  name,
-  phone,
-}: {
+/** Phone (tel: + copy), HubSpot button and website for a lead. */
+export function LeadLinks(props: {
   hubspotId: string | null;
   website: string | null;
   name: string;
   phone?: string | null;
+  compact?: boolean;
 }) {
-  const hs = hubspotUrl(hubspotId);
-  const site = websiteUrl(website);
-  if (!hs && !site && !phone) return null;
-  // Links sit inside clickable rows: don't let a click also open the drawer.
-  const stop = (e: React.MouseEvent | React.KeyboardEvent) => e.stopPropagation();
-  return (
-    <span className="lead-links" onClick={stop} onKeyDown={stop}>
-      {phone && (
-        <a href={`tel:${phone.replace(/[^+\d]/g, '')}`} className="phone-link" aria-label={`Call ${name}: ${phone}`}>
-          {phone}
-        </a>
-      )}
-      {hs && (
-        <a href={hs} target="_blank" rel="noopener noreferrer" aria-label={`Open ${name} in HubSpot (new tab)`}>
-          HubSpot
-        </a>
-      )}
-      {site && (
-        <a href={site} target="_blank" rel="noopener noreferrer" aria-label={`Open website of ${name} (new tab)`}>
-          Website
-        </a>
-      )}
-    </span>
-  );
+  return <ContactLinks {...props} />;
 }
 
 export function Pagination({

@@ -104,3 +104,46 @@ export function csvNumber(n: number | null | undefined): string {
   if (n == null || Number.isNaN(n)) return '';
   return String(Math.round(n * 100) / 100).replace('.', ',');
 }
+
+const NL_TWO_DIGIT_AREAS = new Set([
+  '10', '13', '15', '20', '23', '24', '26', '30', '33', '35', '36', '38', '40', '43', '45', '46',
+  '50', '53', '55', '58', '70', '71', '72', '73', '74', '75', '76', '77', '78', '79',
+]);
+
+function groups(digits: string, sizes: number[]): string {
+  const out: string[] = [];
+  let i = 0;
+  for (const n of sizes) {
+    if (i >= digits.length) break;
+    out.push(digits.slice(i, i + n));
+    i += n;
+  }
+  if (i < digits.length) out.push(digits.slice(i));
+  return out.join(' ');
+}
+
+/** Readable phone number: "+31 6 2902 7775", "+31 20 123 4567", "+32 470 12 34 56". */
+export function fmtPhone(raw: string | null | undefined): string {
+  if (!raw) return '';
+  let d = raw.replace(/[^\d+]/g, '');
+  if (d.startsWith('00')) d = `+${d.slice(2)}`;
+  if (d.startsWith('+31')) {
+    const n = d.slice(3).replace(/^0/, '');
+    if (n.startsWith('6')) return `+31 ${groups(n, [1, 4, 4])}`;
+    if (n.startsWith('800') || n.startsWith('900')) return `+31 ${groups(n, [3, 4])}`;
+    return NL_TWO_DIGIT_AREAS.has(n.slice(0, 2)) ? `+31 ${groups(n, [2, 3, 4])}` : `+31 ${groups(n, [3, 3, 3])}`;
+  }
+  if (d.startsWith('+32')) {
+    const n = d.slice(3).replace(/^0/, '');
+    return n.startsWith('4') ? `+32 ${groups(n, [3, 2, 2, 2])}` : `+32 ${groups(n, [1, 3, 2, 2])}`;
+  }
+  if (d.startsWith('+')) return `${d.slice(0, 3)} ${groups(d.slice(3), [3, 3, 3, 3])}`;
+  if (/^06\d{8}$/.test(d)) return groups(d, [2, 4, 4]);
+  if (/^0\d{9}$/.test(d)) return NL_TWO_DIGIT_AREAS.has(d.slice(1, 3)) ? groups(d, [3, 3, 4]) : groups(d, [4, 3, 3]);
+  return raw.trim();
+}
+
+/** Value for a tel: link. */
+export function telHref(raw: string): string {
+  return `tel:${raw.replace(/[^\d+]/g, '')}`;
+}

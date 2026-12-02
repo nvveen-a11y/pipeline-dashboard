@@ -413,7 +413,7 @@ export function TodayPage() {
           loading={loading}
           value={t?.commission_eur ?? 0}
           display={fmtEur(t?.commission_eur)}
-          sub={t ? `${fmtInt(t.deals)} ${t.deals === 1 ? 'deal' : 'deals'}` : undefined}
+          sub={t ? `${fmtInt(t.sales)} ${t.sales === 1 ? 'sale' : 'sales'}` : undefined}
           goal={goalFor('commission_eur', (n) => fmtEur(n))}
           extra={
             calc && period !== 'month' ? (

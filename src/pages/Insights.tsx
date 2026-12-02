@@ -107,7 +107,7 @@ export function InsightsPage() {
                   { label: 'Leads worked', value: calc.t.leads_worked },
                   { label: 'Conversations', value: calc.t.connects },
                   { label: 'Follow-ups', value: calc.t.follow_ups },
-                  { label: 'Won', value: calc.t.deals },
+                  { label: 'Sales', value: calc.t.sales },
                 ]}
               />
               <p className="footnote">Percentages are conversion from the step above. Leads worked counts each lead once per day.</p>
@@ -133,7 +133,7 @@ export function InsightsPage() {
                   <Bar dataKey="no_answer" name="No answer / busy" stackId="o" fill={C.slate} maxBarSize={48} />
                   <Bar dataKey="mails" name="Mails sent" stackId="o" fill={C.amber} maxBarSize={48} />
                   <Bar dataKey="not_interested" name="Not interested" stackId="o" fill={C.red} maxBarSize={48} />
-                  <Bar dataKey="won" name="Won" stackId="o" fill={C.signal} maxBarSize={48} radius={[3, 3, 0, 0]} />
+                  <Bar dataKey="won" name="Sales" stackId="o" fill={C.signal} maxBarSize={48} radius={[3, 3, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>

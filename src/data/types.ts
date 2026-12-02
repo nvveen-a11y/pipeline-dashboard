@@ -406,8 +406,12 @@ export interface DailyRow {
 export interface DealsDailyRow {
   day: string;
   brand: string | null;
+  /** Deal rows. Not "sales": use `sales` for that. */
   deals: number;
   commission_eur: number;
+  /** Products sold, quantities counted (2× Listings Basic = 2 sales). */
+  sales: number;
+  value_eur: number;
 }
 
 // ---- Labels ----------------------------------------------------------------
@@ -446,7 +450,7 @@ export const GOAL_METRICS: { key: GoalMetric; label: string; money?: boolean }[]
   { key: 'connects', label: 'Conversations' },
   { key: 'mails_sent', label: 'Mails sent' },
   { key: 'follow_ups', label: 'Follow-ups' },
-  { key: 'deals', label: 'Deals' },
+  { key: 'deals', label: 'Sales (products)' },
   { key: 'commission_eur', label: 'Earned commission (€)', money: true },
 ];
 

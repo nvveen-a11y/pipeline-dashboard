@@ -12,7 +12,11 @@ export interface Totals {
   follow_ups: number;
   leads_worked: number;
   talk_seconds: number;
+  /** Deal rows (not sales). */
   deals: number;
+  /** Products sold, quantities counted. */
+  sales: number;
+  value_eur: number;
   commission_eur: number;
 }
 
@@ -27,6 +31,8 @@ export const ZERO: Totals = {
   leads_worked: 0,
   talk_seconds: 0,
   deals: 0,
+  sales: 0,
+  value_eur: 0,
   commission_eur: 0,
 };
 
@@ -58,6 +64,8 @@ export function totals(
   for (const r of deals) {
     if (!inRange(r.day, range) || !dayFilter(r.day)) continue;
     t.deals += Number(r.deals ?? 0);
+    t.sales += Number(r.sales ?? 0);
+    t.value_eur += Number(r.value_eur ?? 0);
     t.commission_eur += Number(r.commission_eur ?? 0);
   }
   return t;
@@ -124,7 +132,7 @@ export function weeklyOutcomes(daily: DailyRow[], deals: DealsDailyRow[], range:
   }
   for (const r of deals) {
     if (!inRange(r.day, range)) continue;
-    get(r.day).won += Number(r.deals ?? 0);
+    get(r.day).won += Number(r.sales ?? 0);
   }
   return [...map.values()].sort((a, b) => a.week.localeCompare(b.week));
 }
