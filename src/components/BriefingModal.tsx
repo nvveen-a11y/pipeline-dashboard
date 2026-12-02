@@ -101,12 +101,15 @@ function Step2({ b, onDone, onSkip }: { b: Briefing | undefined; onDone: () => v
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
-  // Always re-read: the HubSpot card can change today's goals too.
+  // Always re-read: the HubSpot card can change today's goals too. Fill the form once,
+  // when the step opens (not on every 60-second briefing refresh).
+  const filled = useRef(false);
+  const suggestedReady = !!b;
   useEffect(() => {
-    let alive = true;
+    if (filled.current || !suggestedReady) return;
+    filled.current = true;
     fetchTodayGoals().then(
       (g) => {
-        if (!alive) return;
         setGoals(g);
         const s = b?.suggested_goals;
         const pick = (k: 'calls' | 'follow_ups' | 'opportunities' | 'sales') => String(g?.[k] ?? s?.[k] ?? '');
@@ -119,12 +122,13 @@ function Step2({ b, onDone, onSkip }: { b: Briefing | undefined; onDone: () => v
           focus: g?.focus ?? '',
         });
       },
-      (e) => alive && (setErr(errorMessage(e)), setGoals(null)),
+      (e) => {
+        setErr(errorMessage(e));
+        setGoals(null);
+      },
     );
-    return () => {
-      alive = false;
-    };
-  }, [b?.suggested_goals]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [suggestedReady]);
 
   const hasGoals = !!goals && [goals.calls, goals.follow_ups, goals.opportunities, goals.sales].some((v) => v != null);
 
