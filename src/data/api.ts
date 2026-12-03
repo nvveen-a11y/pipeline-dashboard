@@ -483,12 +483,18 @@ export async function fetchQuickListCounts(
   return Object.fromEntries(keys.map((k, i) => [k ?? 'all', counts[i]])) as Record<QuickList | 'all', number>;
 }
 
-/** The first `limit` rows of "Money this week", in list order. */
+/**
+ * "Closing this week" on Today: the deals of "Money this week" that close soonest
+ * (overdue first), then by next step, with the weighted amount only as a tie-break.
+ */
 export async function fetchMoneyTop(brand: string | null, limit = 5): Promise<PipelineRow[]> {
   let q = supabase.from('v_priority').select(PRIORITY_COLS);
   q = withBrand(q, brand);
   q = withList(q, 'money', listMoments());
-  q = withListOrder(q, 'money');
+  q = q
+    .order('opportunity_expected_close', { ascending: true, nullsFirst: false })
+    .order('opportunity_next_step_at', { ascending: true, nullsFirst: false })
+    .order('opportunity_weighted_eur', { ascending: false, nullsFirst: false });
   return check(await q.limit(limit)) as unknown as PipelineRow[];
 }
 
