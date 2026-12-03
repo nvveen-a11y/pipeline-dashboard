@@ -23,6 +23,8 @@ import type {
   Stage,
 } from './types';
 import { brandValues, NO_BRAND, orderBrands, STAGES } from './types';
+import type { DeleteOpportunityResult, DeleteSaleResult, NewSaleLine, Sale, SaleLine, UpdateDealPayload } from './types';
+import { ruleCommission } from './types';
 import type { Briefing, DailyGoals, DailyGoalsPayload, LeadRead, LeadReadPayload, Priority, PriorityRow, QuickList, SetPriorityPayload } from './types';
 import { PRIORITIES } from './types';
 import { addDays, amsDate, DateRange, rangeInstants, startOfDayInstant, startOfWeek } from '../lib/time';
@@ -549,13 +551,13 @@ export type TimelineEvent = Pick<
   | 'tile'
   | 'duration_s'
   | 'meta'
->;
+> & { voided_at?: string | null };
 
 export async function fetchLeadEvents(leadKey: string): Promise<TimelineEvent[]> {
   return check(
     await supabase
       .from('events')
-      .select('id,kind,occurred_at,outcome,outcome_text,reason_text,note,follow_up_at,tile,duration_s,meta')
+      .select('id,kind,occurred_at,outcome,outcome_text,reason_text,note,follow_up_at,tile,duration_s,meta,voided_at')
       .eq('lead_key', leadKey)
       .order('occurred_at', { ascending: false })
       .limit(500),
@@ -978,4 +980,178 @@ export async function setDailyGoals(payload: DailyGoalsPayload): Promise<DailyGo
 /** Today's goals, always re-read: the HubSpot card can change them too. */
 export async function fetchTodayGoals(): Promise<DailyGoals | null> {
   return (check(await supabase.rpc('get_today_goals')) as DailyGoals | null) ?? null;
+}
+
+// ---- Sales: list, edit, remove, undo -------------------------------------------------------
+//
+// Why not v_sales / delete_sale / add_sale_line: those take the sale id as the text
+// before the FIRST ":" of client_id, but sales recorded here (and by the HubSpot card)
+// use client ids like "sale:<id>:1", so every sale would get the id "sale": the view
+// would merge them and delete_sale would remove all of them. The dashboard therefore
+// groups deals by client_id minus the trailing ":n" itself, removes a sale line by line
+// (delete_deal), and adds lines directly. update_deal and delete_deal work per deal id.
+
+/** Sale id of a deal: client_id without its trailing ":n". */
+export function saleIdOf(clientId: string): string {
+  return clientId.replace(/:[^:]*$/, '');
+}
+
+function toSales(rows: DealRow[]): Sale[] {
+  const map = new Map<string, Sale>();
+  for (const d of rows) {
+    const legacy = !d.client_id;
+    const key = legacy ? `deal:${d.id}` : saleIdOf(d.client_id!);
+    const line: SaleLine = {
+      id: d.id,
+      group: d.product_group,
+      tier: d.tier_name || 'Product',
+      qty: Math.max(1, Number(d.qty ?? 1)),
+      price_eur: Number(d.price_eur ?? 0),
+      commission_eur: Number(d.commission_eur ?? 0),
+      note: d.note,
+      product_id: d.product_id,
+      client_id: d.client_id,
+    };
+    const s = map.get(key);
+    if (!s) {
+      map.set(key, {
+        sale_id: key,
+        legacy,
+        lead_name: d.lead_name ?? '',
+        lead_key: d.lead_key ?? '',
+        hubspot_record_id: d.hubspot_record_id,
+        brand: d.brand,
+        won_at: d.won_at,
+        sales: line.qty,
+        value_eur: line.price_eur,
+        commission_eur: line.commission_eur,
+        opportunity_id: d.opportunity_id,
+        lines: [line],
+      });
+    } else {
+      s.lines.push(line);
+      s.sales += line.qty;
+      s.value_eur += line.price_eur;
+      s.commission_eur += line.commission_eur;
+      if (d.won_at < s.won_at) s.won_at = d.won_at;
+      s.hubspot_record_id ??= d.hubspot_record_id;
+      s.opportunity_id ??= d.opportunity_id;
+    }
+  }
+  for (const s of map.values()) s.lines.sort((a, b) => (a.client_id ?? '').localeCompare(b.client_id ?? '', undefined, { numeric: true }));
+  return [...map.values()].sort((a, b) => b.won_at.localeCompare(a.won_at));
+}
+
+/** Sales won in an Amsterdam date range, grouped per sale. */
+export async function fetchSalesInRange(range: DateRange, brand: string | null): Promise<Sale[]> {
+  return toSales(await fetchDealsInRange(range, brand));
+}
+
+/** All sales of one lead. */
+export async function fetchLeadSales(leadKey: string): Promise<Sale[]> {
+  return toSales(await fetchLeadDeals(leadKey));
+}
+
+/** Changes one product line (per-unit prices in, line totals stored). */
+export async function updateDeal(payload: UpdateDealPayload): Promise<void> {
+  check(await supabase.rpc('update_deal', { payload }));
+}
+
+/** Removes one product line; removing the last line of a lead undoes the sale. */
+export async function deleteDealLine(id: string, keepOpportunity = true): Promise<DeleteSaleResult> {
+  const r = check(await supabase.rpc('delete_deal', { p_deal_id: id, p_keep_opportunity: keepOpportunity })) as {
+    commission_removed_eur: number;
+    lead_still_won: boolean;
+  };
+  return { removed_lines: 1, commission_removed_eur: Number(r.commission_removed_eur ?? 0), lead_still_won: !!r.lead_still_won };
+}
+
+/** Removes a whole sale, line by line (see the note above on why not delete_sale). */
+export async function deleteSale(sale: Sale, keepOpportunity = true): Promise<DeleteSaleResult> {
+  let last: DeleteSaleResult = { removed_lines: 0, commission_removed_eur: 0, lead_still_won: true };
+  let commission = 0;
+  for (const l of sale.lines) {
+    last = await deleteDealLine(l.id, keepOpportunity);
+    commission += last.commission_removed_eur;
+  }
+  return { removed_lines: sale.lines.length, commission_removed_eur: commission, lead_still_won: last.lead_still_won };
+}
+
+/** Adds a product line to an existing sale (same lead, date and note). */
+export async function addSaleLine(sale: Sale, line: NewSaleLine): Promise<void> {
+  if (sale.legacy) throw new Error('Older sales have one product; record a new sale to add more.');
+  if (!line.tier.trim()) throw new Error('Name the product.');
+  const n =
+    sale.lines.reduce((m, l) => {
+      const k = Number((l.client_id ?? '').split(':').pop());
+      return Number.isFinite(k) ? Math.max(m, k) : m;
+    }, 0) + 1;
+  const qty = Math.max(1, Math.round(line.qty ?? 1));
+  const unitCommission = line.unit_commission_eur ?? ruleCommission(line.unit_price_eur);
+  const first = sale.lines[0];
+  check(
+    await supabase.from('deals').insert({
+      client_id: `${sale.sale_id}:${n}`,
+      opportunity_id: sale.opportunity_id,
+      lead_name: sale.lead_name,
+      hubspot_record_id: sale.hubspot_record_id,
+      brand: sale.brand,
+      product_id: line.product_id ?? null,
+      product_group: line.group || null,
+      tier_name: line.tier.trim(),
+      qty,
+      price_eur: Math.round(line.unit_price_eur * qty * 100) / 100,
+      commission_eur: Math.round(unitCommission * qty * 100) / 100,
+      won_at: sale.won_at,
+      note: first?.note ?? null,
+    }),
+  );
+}
+
+/** Puts a removed sale back exactly (same sale id, lines per unit). */
+export async function restoreSale(sale: Sale): Promise<void> {
+  const clientId = sale.legacy ? newClientId('sale') : sale.sale_id;
+  check(
+    await supabase.rpc('record_sale', {
+      payload: {
+        client_id: clientId,
+        lead_name: sale.lead_name,
+        hubspot_record_id: sale.hubspot_record_id,
+        brand: sale.brand,
+        won_at: sale.won_at,
+        note: sale.lines[0]?.note ?? null,
+        lines: sale.lines.map((l) => ({
+          product_id: l.product_id ?? null,
+          tier: l.tier,
+          group: l.group,
+          qty: l.qty,
+          price_eur: Math.round((l.price_eur / l.qty) * 100) / 100,
+          commission_eur: Math.round((l.commission_eur / l.qty) * 100) / 100,
+        })),
+      },
+    }),
+  );
+}
+
+// ---- Opportunities: remove and undo -------------------------------------------------------------
+
+export async function deleteOpportunity(leadName: string): Promise<DeleteOpportunityResult> {
+  return check(await supabase.rpc('delete_opportunity', { p_lead_name: leadName })) as DeleteOpportunityResult;
+}
+
+/** Re-creates a removed opportunity from its full previous state. */
+export async function restoreOpportunity(o: OpportunityWithLines): Promise<void> {
+  await saveOpportunity({
+    lead_name: o.lead_name,
+    hubspot_record_id: o.hubspot_record_id,
+    brand: o.brand,
+    stage: o.stage,
+    probability: o.probability,
+    expected_close: o.expected_close,
+    next_step: o.next_step,
+    next_step_at: o.next_step_at,
+    note: o.note,
+    lost_reason: o.lost_reason,
+    lines: o.lines,
+  });
 }

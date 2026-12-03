@@ -575,3 +575,80 @@ export interface Briefing {
 
 /** set_daily_goals(payload): only keys present change. */
 export type DailyGoalsPayload = Partial<Omit<DailyGoals, 'day'>> & { day?: string };
+
+// ---- Sales (Update 7) ------------------------------------------------------------------
+
+/** A product line of a sale; price and commission are line totals. */
+export interface SaleLine {
+  id: string;
+  group: string | null;
+  tier: string;
+  qty: number;
+  price_eur: number;
+  commission_eur: number;
+  note: string | null;
+  product_id?: string | null;
+  client_id?: string | null;
+}
+
+/** v_sales row (one per sale). */
+export interface VSalesRow {
+  sale_id: string;
+  lead_name: string;
+  lead_key: string;
+  hubspot_record_id: string | null;
+  brand: string | null;
+  won_at: string;
+  sales: number;
+  value_eur: number;
+  commission_eur: number;
+  opportunity_id: string | null;
+  lines: SaleLine[];
+}
+
+/**
+ * A sale as the dashboard shows it: deals grouped by their sale id (client_id
+ * without the trailing ":n"), or a single older deal without a client_id.
+ */
+export interface Sale extends VSalesRow {
+  /** True for an older deal without client_id: one line, edited by deal id. */
+  legacy: boolean;
+}
+
+/** update_deal(payload): per-unit prices; stored as line totals. */
+export interface UpdateDealPayload {
+  id: string;
+  tier?: string;
+  group?: string | null;
+  qty?: number;
+  unit_price_eur?: number;
+  unit_commission_eur?: number;
+  won_at?: string;
+  note?: string | null;
+}
+
+/** add_sale_line line (per unit). */
+export interface NewSaleLine {
+  tier: string;
+  group?: string | null;
+  qty?: number;
+  unit_price_eur: number;
+  unit_commission_eur?: number;
+  product_id?: string | null;
+}
+
+export interface DeleteSaleResult {
+  removed_lines: number;
+  commission_removed_eur: number;
+  lead_still_won: boolean;
+}
+
+export interface DeleteOpportunityResult {
+  removed: boolean;
+  lead_has_sale: boolean;
+}
+
+/** Commission rule: 15 % of a year's revenue = monthly price × 12 × 0.15 (per unit). */
+export function ruleCommission(unitPrice: number): number {
+  return Math.round(unitPrice * 12 * 0.15 * 100) / 100;
+}
