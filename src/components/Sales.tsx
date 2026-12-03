@@ -223,7 +223,7 @@ export function SaleEditor({ sale, onClose, onRemoved }: { sale: Sale; onClose: 
               const price = parseNumber(l.unitPrice) ?? 0;
               return (
                 <fieldset key={l.key} className="sale-line">
-                  <legend className="sr-only">{l.tier || 'New product'}</legend>
+                  <legend className="sr-only">{[l.group, l.tier].filter(Boolean).join(' ') || 'New product'}</legend>
                   <label className="field sl-product">
                     <span>Product</span>
                     <input list="sale-products" value={l.tier} placeholder="Pick or type" onChange={(e) => set(l.key, { tier: e.target.value })} onBlur={(e) => pickCatalog(l.key, e.target.value)} />
@@ -235,13 +235,13 @@ export function SaleEditor({ sale, onClose, onRemoved }: { sale: Sale; onClose: 
                   <div className="field sl-qty">
                     <span id={`qty-${l.key}`}>Qty</span>
                     <span className="qty" role="group" aria-labelledby={`qty-${l.key}`}>
-                      <button type="button" className="qty-btn" onClick={() => set(l.key, { qty: Math.max(1, l.qty - 1) })} disabled={l.qty <= 1} aria-label={`Fewer ${l.tier}`}>
+                      <button type="button" className="qty-btn" onClick={() => set(l.key, { qty: Math.max(1, l.qty - 1) })} disabled={l.qty <= 1} aria-label={`Fewer ${[l.group, l.tier].filter(Boolean).join(' ')}`}>
                         −
                       </button>
                       <span className="num" aria-live="polite">
                         {l.qty}
                       </span>
-                      <button type="button" className="qty-btn" onClick={() => set(l.key, { qty: l.qty + 1 })} aria-label={`More ${l.tier}`}>
+                      <button type="button" className="qty-btn" onClick={() => set(l.key, { qty: l.qty + 1 })} aria-label={`More ${[l.group, l.tier].filter(Boolean).join(' ')}`}>
                         +
                       </button>
                     </span>
@@ -273,7 +273,7 @@ export function SaleEditor({ sale, onClose, onRemoved }: { sale: Sale; onClose: 
                     <span>Note</span>
                     <input value={l.note} onChange={(e) => set(l.key, { note: e.target.value })} />
                   </label>
-                  <button type="button" className="trash-btn" onClick={() => void removeLine(l)} aria-label={`Remove ${l.tier || 'this line'}`} title="Remove line">
+                  <button type="button" className="trash-btn" onClick={() => void removeLine(l)} aria-label={`Remove ${[l.group, l.tier].filter(Boolean).join(' ') || 'this line'}`} title="Remove line">
                     <TrashIcon />
                   </button>
                 </fieldset>

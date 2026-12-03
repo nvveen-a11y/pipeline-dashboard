@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { errorMessage, fetchPriorityRow, setPriority } from '../data/api';
 import type { Priority, PriorityRow } from '../data/types';
 import { PRIORITIES, PRIORITY_LABEL } from '../data/types';
@@ -17,6 +17,12 @@ export function PriorityBlock({ leadName, leadKey, onChanged }: { leadName: stri
   const [optimistic, setOptimistic] = useState<{ manual: Priority | null; escalate: boolean } | null>(null);
   const [escalate, setEscalate] = useState<boolean | null>(null);
   const [status, setStatus] = useState<{ kind: 'saving' | 'saved' | 'error'; text: string } | null>(null);
+
+  // Keep the optimistic choice on screen until the re-read row arrives.
+  useEffect(() => {
+    setOptimistic(null);
+    setEscalate(null);
+  }, [row.data]);
 
   if (row.loading && !row.data) return <Loading lines={2} />;
   if (row.error) return <ErrorBox message={row.error} onRetry={row.reload} />;
@@ -39,10 +45,10 @@ export function PriorityBlock({ leadName, leadKey, onChanged }: { leadName: stri
       setStatus({ kind: 'saved', text: 'Saved' });
       onChanged?.();
     } catch (e) {
-      setStatus({ kind: 'error', text: `Not saved: ${errorMessage(e)}` });
-    } finally {
+      // Roll back the optimistic choice.
       setOptimistic(null);
       setEscalate(null);
+      setStatus({ kind: 'error', text: `Not saved: ${errorMessage(e)}` });
     }
   };
 

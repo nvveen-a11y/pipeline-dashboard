@@ -622,16 +622,26 @@ th.num .sort-btn { justify-content: flex-end; }
 .sale-lines-table .num { text-align: right; }
 @media (max-width: 700px) { .sale-toggle { grid-template-columns: 14px 70px 1fr 80px; } .sale-products, .sale-units { display: none; } }
 
-.sale-editor { display: grid; gap: 14px; }
+.sale-editor { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.sale-editor > * { min-width: 0; }
+.sale-editor select { max-width: 100%; }
 .sale-date { max-width: 200px; margin-top: 8px; }
 .sale-lines { display: grid; gap: 10px; }
-.sale-line { border: 1px solid var(--border); border-radius: 10px; padding: 12px; margin: 0; display: grid; grid-template-columns: 2fr 1.2fr auto 1fr 1.2fr auto; gap: 10px; align-items: end; }
+.sale-line { border: 1px solid var(--border); border-radius: 10px; padding: 12px; margin: 0; min-width: 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; align-items: end; }
+.sale-line .sl-product { grid-column: 1 / 5; }
+.sale-line .sl-group { grid-column: 5 / 7; }
+.sale-line .sl-qty { grid-column: 1 / 3; }
+.sale-line .sl-price { grid-column: 3 / 5; }
+.sale-line .sl-com { grid-column: 5 / 7; }
 .sale-line .sl-note { grid-column: 1 / 6; }
+.sale-line .trash-btn { grid-column: 6 / 7; justify-self: end; }
+.sale-line .field input { width: 100%; }
+.drawer { overflow-x: hidden; }
 .sl-hint { font-size: 11px; color: var(--grey); min-height: 16px; }
 .sl-hint .btn-link { font-size: 11px; }
 .trash-btn { border: 1px solid var(--divider); background: var(--white); color: var(--red); border-radius: 7px; padding: 7px 8px; cursor: pointer; align-self: end; }
 .trash-btn:hover { border-color: var(--red); }
-@media (max-width: 640px) { .sale-line { grid-template-columns: 1fr 1fr; } .sale-line .sl-note { grid-column: 1 / -1; } }
+@media (max-width: 640px) { .sale-line .sl-product, .sale-line .sl-group, .sale-line .sl-note { grid-column: 1 / -1; } .sale-line .sl-qty { grid-column: 1 / 4; } .sale-line .sl-price { grid-column: 4 / 7; } .sale-line .sl-com { grid-column: 1 / 6; } }
 
 .tl-voided strong, .tl-voided .tl-line { text-decoration: line-through; color: var(--grey); }
 .voided-tag { font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.03em; color: var(--red); border: 1px solid #ecc8c9; border-radius: 4px; padding: 0 5px; }
