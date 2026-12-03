@@ -1,21 +1,38 @@
 import { useState } from 'react';
 import { ReadBlock } from './ReadBlock';
 import { PriorityBlock } from './PriorityBlock';
-import { deleteDeal, errorMessage, fetchLeadDeals, fetchOpportunity } from '../data/api';
+import { fetchLeadSales, fetchOpportunity } from '../data/api';
+import { SalesList } from './Sales';
+import { RemoveOpportunityDialog } from './OpportunityActions';
 import type { PipelineRow } from '../data/types';
 import { OPP_STAGE_LABEL } from '../data/types';
-import { fmtDate, fmtDateTime, fmtEur, fmtInt } from '../lib/format';
+import { fmtDate, fmtDateTime, fmtEur } from '../lib/format';
 import { useAsync } from '../lib/useAsync';
 import { DealDrawer, lineLabel, lineTotals } from './DealDrawer';
 import { Drawer } from './Drawer';
 import { Timeline } from './Timeline';
-import { BrandChip, Empty, ErrorBox, LeadLinks, Loading, ScorePill, StageBadge } from './ui';
+import { BrandChip, ErrorBox, LeadLinks, Loading, ScorePill, StageBadge } from './ui';
 
 function DealBlock({ leadName, onOpen }: { leadName: string; onOpen: () => void }) {
   const opp = useAsync(() => fetchOpportunity(leadName), [leadName], { live: true });
+  const [removing, setRemoving] = useState(false);
+  const [hidden, setHidden] = useState(false);
   if (opp.loading && !opp.data) return <Loading lines={2} />;
   if (opp.error) return <ErrorBox message={opp.error} onRetry={opp.reload} />;
-  const o = opp.data;
+  const o = hidden ? null : opp.data;
+  // Kept outside the branches so it stays open while the block hides optimistically.
+  const dialog = removing ? (
+    <RemoveOpportunityDialog
+      leadName={leadName}
+      onCancel={() => setRemoving(false)}
+      onRemoved={() => setHidden(true)}
+      onFailed={() => setHidden(false)}
+      onRestored={() => {
+        setHidden(false);
+        opp.reload();
+      }}
+    />
+  ) : null;
   if (!o) {
     return (
       <div className="deal-block deal-block-empty">
@@ -23,6 +40,7 @@ function DealBlock({ leadName, onOpen }: { leadName: string; onOpen: () => void 
         <button type="button" className="btn btn-primary btn-small" onClick={onOpen}>
           Start opportunity
         </button>
+        {dialog}
       </div>
     );
   }
@@ -34,10 +52,16 @@ function DealBlock({ leadName, onOpen }: { leadName: string; onOpen: () => void 
           <span className={`opp-pill opp-${o.stage}`}>{OPP_STAGE_LABEL[o.stage]}</span>
           <span className="muted num">{o.probability} %</span>
         </div>
-        <button type="button" className="btn btn-primary btn-small" onClick={onOpen}>
-          Open deal
-        </button>
+        <span className="row-gap">
+          <button type="button" className="btn btn-primary btn-small" onClick={onOpen}>
+            Edit
+          </button>
+          <button type="button" className="btn btn-ghost btn-small btn-danger" onClick={() => setRemoving(true)} aria-label={`Remove the opportunity for ${leadName}`}>
+            Remove
+          </button>
+        </span>
       </div>
+      {dialog}
       {o.lines.length ? (
         <ul className="plain-list">
           {o.lines.map((l, i) => (
@@ -86,9 +110,8 @@ export function LeadDrawer({
   onClose: () => void;
   onChanged?: () => void;
 }) {
-  const deals = useAsync(() => fetchLeadDeals(lead.lead_key), [lead.lead_key], { live: true });
+  const sales = useAsync(() => fetchLeadSales(lead.lead_key), [lead.lead_key], { live: true });
   const [dealOpen, setDealOpen] = useState(false);
-  const [dealErr, setDealErr] = useState<string | null>(null);
   const [version, setVersion] = useState(0);
 
   if (dealOpen) {
@@ -101,24 +124,12 @@ export function LeadDrawer({
         onBack={() => setDealOpen(false)}
         onChanged={() => {
           setVersion((v) => v + 1);
-          deals.reload();
+          sales.reload();
           onChanged?.();
         }}
       />
     );
   }
-
-  const removeDeal = async (id: string) => {
-    if (!window.confirm('Delete this deal line?')) return;
-    setDealErr(null);
-    try {
-      await deleteDeal(id);
-      deals.reload();
-      onChanged?.();
-    } catch (e) {
-      setDealErr(errorMessage(e));
-    }
-  };
 
   return (
     <Drawer labelledBy="drawer-title" onClose={onClose}>
@@ -193,34 +204,12 @@ export function LeadDrawer({
 
           <section className="drawer-section">
             <h3>Sold</h3>
-            {dealErr && <ErrorBox message={dealErr} />}
-            {deals.loading && !deals.data ? (
+            {sales.loading && !sales.data ? (
               <Loading lines={1} />
-            ) : deals.error ? (
-              <ErrorBox message={deals.error} onRetry={deals.reload} />
-            ) : deals.data?.length ? (
-              <ul className="deal-list">
-                {deals.data.map((d) => (
-                  <li key={d.id}>
-                    <span>
-                      {[d.product_group, d.tier_name].filter(Boolean).join(' ') || 'Deal'}
-                      {d.qty && d.qty > 1 ? ` ×${fmtInt(d.qty)}` : ''}
-                    </span>
-                    <strong className="num money">{fmtEur(Number(d.commission_eur), true)}</strong>
-                    <span className="muted">{fmtDate(d.won_at)}</span>
-                    <button
-                      type="button"
-                      className="btn btn-link btn-danger"
-                      onClick={() => void removeDeal(d.id)}
-                      aria-label={`Delete deal line of ${fmtDate(d.won_at)}`}
-                    >
-                      Delete
-                    </button>
-                  </li>
-                ))}
-              </ul>
+            ) : sales.error ? (
+              <ErrorBox message={sales.error} onRetry={sales.reload} />
             ) : (
-              <Empty>Nothing sold to this lead yet. Use Mark as sold in the deal to record a sale.</Empty>
+              <SalesList sales={sales.data ?? []} showLead={false} empty="Nothing sold to this lead yet. Use Mark as sold in the deal to record a sale." />
             )}
           </section>
 

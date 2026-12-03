@@ -1,5 +1,8 @@
 import { KeyboardEvent, ReactNode, useEffect, useRef } from 'react';
 
+/** Open drawers, innermost last: only the top one reacts to Escape. */
+const stack: symbol[] = [];
+
 /** Right-side panel: focus moves in on open and back on close; Escape closes; Tab stays inside. */
 export function Drawer({
   labelledBy,
@@ -19,12 +22,18 @@ export function Drawer({
 
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null;
+    const me = Symbol('drawer');
+    stack.push(me);
     (closeBtn.current ?? panel.current)?.focus();
     const onEsc = (e: globalThis.KeyboardEvent) => {
-      if (e.key === 'Escape' && !e.defaultPrevented) onCloseRef.current();
+      if (e.key === 'Escape' && !e.defaultPrevented && stack[stack.length - 1] === me) {
+        e.preventDefault();
+        onCloseRef.current();
+      }
     };
     document.addEventListener('keydown', onEsc);
     return () => {
+      stack.splice(stack.indexOf(me), 1);
       document.removeEventListener('keydown', onEsc);
       if (previous && document.contains(previous)) previous.focus();
     };

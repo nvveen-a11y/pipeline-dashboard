@@ -996,6 +996,11 @@ export function saleIdOf(clientId: string): string {
   return clientId.replace(/:[^:]*$/, '');
 }
 
+/** Groups deal rows into sales. */
+export function groupSales(rows: DealRow[]): Sale[] {
+  return toSales(rows);
+}
+
 function toSales(rows: DealRow[]): Sale[] {
   const map = new Map<string, Sale>();
   for (const d of rows) {
