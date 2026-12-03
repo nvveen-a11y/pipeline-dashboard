@@ -584,3 +584,5 @@ th.num .sort-btn { justify-content: flex-end; }
 @keyframes live-pulse { 0% { box-shadow: 0 0 0 0 rgba(88, 252, 115, 0.55); } 70% { box-shadow: 0 0 0 6px rgba(88, 252, 115, 0); } 100% { box-shadow: 0 0 0 0 rgba(88, 252, 115, 0); } }
 @media (prefers-reduced-motion: reduce) { .live-dot { animation: none; } }
 @media (max-width: 560px) { .live-status { display: none; } }
+
+.deal-tag { display: inline-block; margin-left: 6px; font-size: 10px; font-weight: 600; padding: 0 5px; border-radius: 4px; color: var(--green); box-shadow: inset 0 0 0 1px var(--green); vertical-align: 1px; }

@@ -248,14 +248,31 @@ export async function fetchCallNext(brand: string | null, limit = 15): Promise<C
 }
 
 export interface StageSummary {
+  /** All leads (stage tiles overlap: Follow-up includes opportunities with a next step). */
+  total: number;
   counts: Record<Stage, number>;
   wonCommission: number;
   opportunityWeighted: number;
 }
 
+/**
+ * Stage filter. "Follow-up" also covers opportunities that have a next step planned:
+ * their stage stays Opportunity, but they are something to follow up.
+ */
+type StageFilterable = { eq(c: string, v: string): unknown; or(f: string): unknown };
+function withStage<T>(q: T, stage: Stage | null): T {
+  if (!stage) return q;
+  const f = q as unknown as StageFilterable;
+  if (stage === 'follow_up') {
+    return f.or('stage.eq.follow_up,and(stage.eq.opportunity,opportunity_next_step_at.not.is.null)') as T;
+  }
+  return f.eq('stage', stage) as T;
+}
+
 export async function fetchStageSummary(brand: string | null): Promise<StageSummary> {
-  const countFor = async (stage: Stage) => {
-    let q = supabase.from('v_pipeline').select('lead_key', { count: 'exact', head: true }).eq('stage', stage);
+  const countFor = async (stage: Stage | null) => {
+    let q = supabase.from('v_pipeline').select('lead_key', { count: 'exact', head: true });
+    q = withStage(q, stage);
     q = withBrand(q, brand);
     const res = await q;
     if (res.error) throw new Error(res.error.message);
@@ -271,8 +288,9 @@ export async function fetchStageSummary(brand: string | null): Promise<StageSumm
     q = withBrand(q, brand);
     return q.range(from, to);
   });
-  const [counts, won, opp] = await Promise.all([Promise.all(STAGES.map(countFor)), wonRows, oppRows]);
+  const [counts, won, opp, total] = await Promise.all([Promise.all(STAGES.map(countFor)), wonRows, oppRows, countFor(null)]);
   return {
+    total,
     counts: Object.fromEntries(STAGES.map((s, i) => [s, counts[i]])) as Record<Stage, number>,
     wonCommission: won.reduce((sum, r) => sum + Number(r.commission_eur ?? 0), 0),
     opportunityWeighted: opp.reduce((sum, r) => sum + Number(r.opportunity_weighted_eur ?? 0), 0),
@@ -281,6 +299,7 @@ export async function fetchStageSummary(brand: string | null): Promise<StageSumm
 
 export type PipelineSortKey =
   | 'priority_rank'
+  | 'next_due_at'
   | 'name'
   | 'brand'
   | 'stage'
@@ -412,7 +431,7 @@ export async function fetchPipelinePage(p: PipelineQuery): Promise<{ rows: Pipel
     let q = supabase.from('v_priority').select(PRIORITY_COLS, { count: 'exact' });
     if (p.priorities.length) q = q.in('priority', p.priorities);
     q = withBrand(q, p.brand);
-    if (p.stage) q = q.eq('stage', p.stage);
+    q = withStage(q, p.stage);
     q = withList(q, p.list, m);
     const term = p.search.trim();
     if (term) q = q.ilike('name', `%${escapeLike(term)}%`);

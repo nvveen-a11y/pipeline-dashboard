@@ -28,7 +28,7 @@ const COLUMNS: { key: PipelineSortKey; label: string; num?: boolean; defaultAsc:
   { key: 'opportunity_commission_eur', label: 'Potential', num: true, defaultAsc: false },
   { key: 'attempts', label: 'Attempts', num: true, defaultAsc: false },
   { key: 'last_outcome', label: 'Last outcome', defaultAsc: true },
-  { key: 'next_follow_up_at', label: 'Next follow-up', defaultAsc: true },
+  { key: 'next_due_at', label: 'Next follow-up', defaultAsc: true },
   { key: 'last_activity_at', label: 'Last activity', defaultAsc: false },
   { key: 'commission_eur', label: 'Earned', num: true, defaultAsc: false },
 ];
@@ -45,15 +45,27 @@ function lateClass(iso: string | null): string {
   return '';
 }
 
-/** Next follow-up cell: the follow-up, or the opportunity's next step when that is earlier. */
+/**
+ * Next follow-up: v_priority's next_due_at, the earlier of the follow-up and the
+ * opportunity's next step, with a "Deal" tag when it is the next step.
+ */
 function NextCell({ r }: { r: PipelineRow }) {
-  const due = dueAt(r);
+  const due = r.next_due_at ?? dueAt(r);
   if (!due) return <span className="muted">–</span>;
-  const isStep = due !== (r.stage === 'follow_up' ? r.next_follow_up_at : null);
+  const followUp = r.next_follow_up_at && r.stage !== 'won' ? r.next_follow_up_at : null;
+  const isStep =
+    !!r.opportunity_next_step_at &&
+    (!followUp || new Date(r.opportunity_next_step_at).getTime() <= new Date(followUp).getTime()) &&
+    Math.abs(new Date(r.opportunity_next_step_at).getTime() - new Date(due).getTime()) < 60_000;
   return (
     <span className={lateClass(due)}>
       {fmtDateTime(due)}
-      {isStep && <div className="cell-sub">{r.opportunity_next_step || 'Next step'}</div>}
+      {isStep && (
+        <span className="deal-tag" title={r.opportunity_next_step ?? 'Next step on the deal'}>
+          Deal
+        </span>
+      )}
+      {isStep && r.opportunity_next_step && <div className="cell-sub">{r.opportunity_next_step}</div>}
     </span>
   );
 }
@@ -239,7 +251,7 @@ export function PipelinePage() {
         <button type="button" className={`stage-tile ${stage === null && !list ? 'on' : ''}`} aria-pressed={stage === null && !list} onClick={() => setFilter('stage', null)}>
           <span className="stage-tile-label">All</span>
           <span className="stage-tile-count num">
-            {summary.data ? fmtInt(Object.values(summary.data.counts).reduce((a, b) => a + b, 0)) : '–'}
+            {summary.data ? fmtInt(summary.data.total) : '–'}
           </span>
         </button>
         {STAGES.map((s) => (
