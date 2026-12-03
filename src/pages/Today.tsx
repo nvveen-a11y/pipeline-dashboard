@@ -11,12 +11,15 @@ import {
   fetchMoneySummary,
   fetchMoneyTop,
   fetchCriticalNow,
+  fetchPrioritiesFor,
+  fetchSalesInRange,
   fetchOpenPipelineSummary,
   fetchPriorityCounts,
   fetchQuickListCounts,
 } from '../data/api';
 import { PriorityDot } from '../components/Priority';
 import { SalesHero } from '../components/SalesHero';
+import { SalesList } from '../components/Sales';
 import type { GoalMetric, GoalRow, OpportunityView, PipelineRow } from '../data/types';
 import { OPP_STAGE_LABEL } from '../data/types';
 import { DealDrawer } from '../components/DealDrawer';
@@ -198,6 +201,32 @@ function CriticalNow({ onOpen, reloadKey }: { onOpen: (l: PipelineRow) => void; 
             </li>
           ))}
         </ol>
+      )}
+    </Card>
+  );
+}
+
+/** This month's sales, one row per sale, with Edit and Remove. */
+function SalesThisMonthList() {
+  const { brand } = useFilters();
+  const today = amsDate();
+  const q = useAsync(
+    async () => {
+      const sales = await fetchSalesInRange({ from: startOfMonth(today), to: today }, brand);
+      const prio = await fetchPrioritiesFor(sales.map((s) => s.lead_key));
+      return { sales, prio };
+    },
+    [brand, today],
+    { live: true },
+  );
+  return (
+    <Card title="Sales this month" action={<Link to="/earned">Earned</Link>} className="sales-card">
+      {q.loading && !q.data ? (
+        <Loading lines={3} />
+      ) : q.error ? (
+        <ErrorBox message={q.error} onRetry={q.reload} />
+      ) : (
+        <SalesList sales={q.data?.sales ?? []} priorities={q.data?.prio} phones empty="No sales yet this month: they show up here as soon as you mark a deal as sold." />
       )}
     </Card>
   );
@@ -403,6 +432,7 @@ export function TodayPage() {
         <OpenPipelineCard />
       </div>
 
+      <SalesThisMonthList />
       <ClosingThisWeek onOpen={setOpen} reloadKey={callKey} />
 
       <div className="two-col">

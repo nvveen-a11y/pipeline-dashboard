@@ -1,13 +1,13 @@
 import { useMemo, useState } from 'react';
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { fetchDealsInRange, fetchGoals, fetchPrioritiesFor, fetchProducts, PAGE_SIZE } from '../data/api';
-import { PriorityDot } from '../components/Priority';
+import { fetchDealsInRange, fetchGoals, fetchPrioritiesFor, fetchProducts, groupSales } from '../data/api';
+import { SalesList } from '../components/Sales';
 import type { DealRow, ProductRow } from '../data/types';
 import { displayBrand } from '../data/types';
-import { Card, Empty, ErrorBox, LeadLinks, Loading, Pagination, Progress } from '../components/ui';
+import { Card, Empty, ErrorBox, Loading, Progress } from '../components/ui';
 import { C } from '../lib/colors';
 import { useFilters } from '../lib/filters';
-import { csvNumber, fmtDate, fmtEur, fmtInt, fmtMonth, fmtPct } from '../lib/format';
+import { csvNumber, fmtEur, fmtInt, fmtMonth, fmtPct } from '../lib/format';
 import { goalStatus } from '../lib/metrics';
 import { addMonths, amsDate, expectedFraction, monthKey, monthRange } from '../lib/time';
 import { useAsync } from '../lib/useAsync';
@@ -74,7 +74,6 @@ export function EarnedPage() {
   const { brand } = useFilters();
   const thisMonth = monthKey(amsDate());
   const [month, setMonth] = useState(thisMonth);
-  const [page, setPage] = useState(0);
   const range = monthRange(month);
   const prevRange = monthRange(addMonths(month, -1));
 
@@ -98,6 +97,7 @@ export function EarnedPage() {
     const goal = goals.find((g) => g.period === 'month' && g.metric === 'commission_eur');
     return {
       deals,
+      sales_list: groupSales(deals),
       prio,
       sales: deals.reduce((s, d) => s + units(d), 0),
       pmap,
@@ -112,7 +112,7 @@ export function EarnedPage() {
 
   const changeMonth = (m: string) => {
     setMonth(m);
-    setPage(0);
+
   };
 
   const fraction = month === thisMonth ? expectedFraction('month') : 1;
@@ -136,7 +136,6 @@ export function EarnedPage() {
     ]);
   };
 
-  const rows = calc?.deals.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE) ?? [];
 
   return (
     <div className="page">
@@ -213,7 +212,7 @@ export function EarnedPage() {
       </div>
 
       <Card
-        title="Deals"
+        title="Sales"
         action={
           <button type="button" className="btn btn-small" onClick={exportCsv} disabled={!calc?.deals.length}>
             Export CSV
@@ -226,63 +225,19 @@ export function EarnedPage() {
           <Empty>No sales recorded in {fmtMonth(month)}. Sales come from Mark as sold in a deal, or from the Sales panel in HubSpot.</Empty>
         ) : (
           <>
-            <div className="table-wrap">
-              <table className="data-table data-table-compact">
-                <thead>
-                  <tr>
-                    <th scope="col">Date</th>
-                    <th scope="col">Lead</th>
-                    <th scope="col">Contact</th>
-                    <th scope="col">Product</th>
-                    <th scope="col" className="num">Qty</th>
-                    <th scope="col" className="num">Value</th>
-                    <th scope="col" className="num">Commission</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.map((d) => (
-                    <tr key={d.id}>
-                      <td className="nowrap">{fmtDate(d.won_at)}</td>
-                      <td className="cell-name">
-                        <PriorityDot priority={calc.prio.get(d.lead_key ?? '')?.priority} />
-                        {d.lead_name}
-                        {d.brand && <div className="cell-sub">{displayBrand(d.brand)}</div>}
-                      </td>
-                      <td className="cell-contact">
-                        <LeadLinks
-                          hubspotId={d.hubspot_record_id ?? calc.prio.get(d.lead_key ?? '')?.hubspot_record_id ?? null}
-                          website={null}
-                          name={d.lead_name ?? ''}
-                          phone={calc.prio.get(d.lead_key ?? '')?.phone}
-                          compact
-                        />
-                      </td>
-                      <td>{productName(d, calc.pmap)}</td>
-                      <td className="num">{fmtInt(d.qty ?? 1)}</td>
-                      <td className="num">{fmtEur(Number(d.price_eur ?? 0), true)}</td>
-                      <td className="num money">{fmtEur(Number(d.commission_eur ?? 0), true)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-                <tfoot>
-                  <tr>
-                    <th scope="row" colSpan={4}>
-                      Total
-                    </th>
-                    <td className="num">
-                      <strong>{fmtInt(calc.sales)}</strong>
-                    </td>
-                    <td className="num">
-                      <strong>{fmtEur(calc.value, true)}</strong>
-                    </td>
-                    <td className="num money">
-                      <strong>{fmtEur(calc.total, true)}</strong>
-                    </td>
-                  </tr>
-                </tfoot>
-              </table>
-            </div>
-            {calc.deals.length > PAGE_SIZE && <Pagination page={page} total={calc.deals.length} onPage={setPage} />}
+            <SalesList sales={calc.sales_list} priorities={calc.prio} phones />
+            <p className="sales-total">
+              <span>
+                <strong className="num">{fmtInt(calc.sales_list.length)}</strong> {calc.sales_list.length === 1 ? 'sale' : 'sales'} recorded ·{' '}
+                <strong className="num">{fmtInt(calc.sales)}</strong> units
+              </span>
+              <span>
+                Value <strong className="num">{fmtEur(calc.value, true)}</strong>
+              </span>
+              <span>
+                Commission <strong className="num money">{fmtEur(calc.total, true)}</strong>
+              </span>
+            </p>
           </>
         )}
       </Card>

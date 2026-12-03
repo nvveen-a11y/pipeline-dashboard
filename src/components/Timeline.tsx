@@ -50,9 +50,14 @@ function TimelineItem({ e }: { e: TimelineEvent }) {
     if (e.outcome === 'not_interested') tone = 'bad';
   }
   return (
-    <li className={`tl-item ${tone ? `tl-${tone}` : ''} tl-${e.kind}`}>
+    <li className={`tl-item ${tone ? `tl-${tone}` : ''} tl-${e.kind} ${e.voided_at ? 'tl-voided' : ''}`}>
       <div className="tl-head">
         <strong>{title}</strong>
+        {e.voided_at && (
+          <span className="voided-tag" title={`Removed ${fmtDateTime(e.voided_at)}`}>
+            Sale removed
+          </span>
+        )}
         {isMail(e) && <span className="pill pill-mid">Mail sent</span>}
         <time className="muted num" dateTime={e.occurred_at}>
           {fmtDateTime(e.occurred_at)}

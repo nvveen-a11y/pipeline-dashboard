@@ -12,7 +12,7 @@ import { useBriefing } from '../lib/briefing';
 import { fmtDate, fmtDateTime, fmtEur, fmtInt, fmtLongDate, fmtTime } from '../lib/format';
 import { firstName } from '../lib/profile';
 import { useSession } from '../lib/session';
-import { amsDate, amsHour, isWorkingDay } from '../lib/time';
+import { amsDate, amsHour, greetingFor, isWorkingDay } from '../lib/time';
 
 type Filter = 'all' | 'open' | 'done';
 
@@ -121,8 +121,16 @@ export function BriefingPage() {
       <div className="page prestige">
         <header className="pb-head">
           <p className="eyebrow">{fmtLongDate(b.day)}</p>
+          <div className="pb-head-actions">
+            <button type="button" className="pbtn pbtn-ghost pbtn-small" onClick={() => openModal(1)}>
+              Restart briefing
+            </button>
+            <button type="button" className="pbtn pbtn-ghost pbtn-small" onClick={() => openModal(2)}>
+              Set goals
+            </button>
+          </div>
           <h1 className="serif pb-title">
-            {amsHour(now) < 12 ? 'Good morning' : amsHour(now) < 18 ? 'Good afternoon' : 'Good evening'}
+            {greetingFor(now)}
             {firstName(session?.user.email) ? `, ${firstName(session?.user.email)}` : ''}
           </h1>
           <FocusLine focus={g?.focus ?? null} onSaved={reload} />

@@ -39,7 +39,15 @@ export function BriefingProvider({ children }: { children: ReactNode }) {
     }
   }, [today, tick]);
 
-  const openModal = useCallback((step: 1 | 2) => setModalStep(step), []);
+  // Opening (or restarting) the pop-up re-reads the briefing, so mid-day it shows
+  // what is handled, what is still open and the money within reach right now.
+  const openModal = useCallback(
+    (step: 1 | 2) => {
+      reload();
+      setModalStep(step);
+    },
+    [reload],
+  );
   const closeModal = useCallback(() => setModalStep(null), []);
 
   return (

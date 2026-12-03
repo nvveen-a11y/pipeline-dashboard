@@ -635,3 +635,10 @@ th.num .sort-btn { justify-content: flex-end; }
 
 .tl-voided strong, .tl-voided .tl-line { text-decoration: line-through; color: var(--grey); }
 .voided-tag { font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.03em; color: var(--red); border: 1px solid #ecc8c9; border-radius: 4px; padding: 0 5px; }
+.sales-total { display: flex; gap: 24px; flex-wrap: wrap; justify-content: flex-end; margin: 12px 4px 0; font-size: 13px; }
+.sales-card { margin-bottom: 20px; }
+
+.user-menu { position: relative; }
+.user-btn { display: inline-flex; align-items: center; gap: 6px; max-width: 280px; }
+.user-btn .header-email { color: inherit; }
+.user-menu-list { right: 0; left: auto; top: calc(100% + 6px); color: var(--ink); }

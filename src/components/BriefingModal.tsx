@@ -7,14 +7,10 @@ import { useBriefing } from '../lib/briefing';
 import { fmtEur, fmtInt, fmtLongDate, fmtTime, parseNumber, toInputNumber } from '../lib/format';
 import { firstName } from '../lib/profile';
 import { useSession } from '../lib/session';
-import { amsDate, amsHour } from '../lib/time';
+import { amsDate, greetingFor } from '../lib/time';
 import { PriorityDot } from './Priority';
 import { ErrorBox, Loading } from './ui';
 
-function greeting(): string {
-  const h = amsHour(new Date());
-  return h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
-}
 
 function goalsLine(g: DailyGoals): string {
   const parts = [
@@ -96,7 +92,7 @@ function Step1({ b, onGoals, onFull }: { b: Briefing; onGoals: () => void; onFul
   );
 }
 
-function Step2({ b, onDone, onSkip }: { b: Briefing | undefined; onDone: () => void; onSkip: () => void }) {
+function Step2({ b, onDone, onSkip, onCleared }: { b: Briefing | undefined; onDone: () => void; onSkip: () => void; onCleared: () => void }) {
   const [goals, setGoals] = useState<DailyGoals | null | undefined>(undefined);
   const [form, setForm] = useState({ calls: '', follow_ups: '', opportunities: '', sales: '', commission_eur: '', focus: '' });
   const [busy, setBusy] = useState(false);
@@ -151,6 +147,18 @@ function Step2({ b, onDone, onSkip }: { b: Briefing | undefined; onDone: () => v
     }
   };
 
+  const clear = async () => {
+    setBusy(true);
+    setErr(null);
+    try {
+      await setDailyGoals({ day: amsDate(), calls: null, follow_ups: null, opportunities: null, sales: null, commission_eur: null, focus: '' });
+      onCleared();
+    } catch (e2) {
+      setErr(errorMessage(e2));
+      setBusy(false);
+    }
+  };
+
   if (goals === undefined && !err) return <Loading lines={5} />;
 
   const field = (k: 'calls' | 'follow_ups' | 'opportunities' | 'sales', label: string) => (
@@ -162,7 +170,7 @@ function Step2({ b, onDone, onSkip }: { b: Briefing | undefined; onDone: () => v
 
   return (
     <form onSubmit={save} className="pgoals-form">
-      <p className="psub">{hasGoals ? "Today's goals, as set" : 'Suggested from your last 10 working days'}</p>
+      <p className="psub">{hasGoals ? 'Your goals for today — adjust them' : 'Suggested from your last 10 working days'}</p>
       <div className="pfields">
         {field('calls', 'Calls')}
         {field('follow_ups', 'Follow-ups')}
@@ -185,6 +193,11 @@ function Step2({ b, onDone, onSkip }: { b: Briefing | undefined; onDone: () => v
         <button type="button" className="pbtn pbtn-ghost" onClick={onSkip}>
           Skip for today
         </button>
+        {hasGoals && (
+          <button type="button" className="plink push-right" onClick={() => void clear()} disabled={busy}>
+            Clear today's goals
+          </button>
+        )}
       </div>
     </form>
   );
@@ -241,7 +254,7 @@ export function BriefingModal() {
           <div>
             <p className="eyebrow">{fmtLongDate(amsDate())}</p>
             <h2 id="pmodal-title" className="serif">
-              {modalStep === 1 ? `${greeting()}${firstName(session?.user.email) ? `, ${firstName(session?.user.email)}` : ''}` : "Today's goals"}
+              {modalStep === 1 ? `${greetingFor()}${firstName(session?.user.email) ? `, ${firstName(session?.user.email)}` : ''}` : "Today's goals"}
             </h2>
           </div>
           <button type="button" className="pclose" onClick={closeModal} aria-label="Close">
@@ -276,6 +289,10 @@ export function BriefingModal() {
               setConfirmation(true);
             }}
             onSkip={closeModal}
+            onCleared={() => {
+              reload();
+              closeModal();
+            }}
           />
         )}
       </div>

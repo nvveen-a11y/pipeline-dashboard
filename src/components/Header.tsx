@@ -1,4 +1,5 @@
-import { NavLink } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { NavLink, useNavigate } from 'react-router-dom';
 import { signOut } from '../data/api';
 import { useFilters } from '../lib/filters';
 import { useSession } from '../lib/session';
@@ -17,6 +18,51 @@ const NAV = [
   { to: '/earned', label: 'Earned' },
   { to: '/settings', label: 'Settings' },
 ];
+
+function UserMenu({ email }: { email: string }) {
+  const [open, setOpen] = useState(false);
+  const { openModal } = useBriefing();
+  const navigate = useNavigate();
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const onDoc = (e: MouseEvent) => ref.current && !ref.current.contains(e.target as Node) && setOpen(false);
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
+    document.addEventListener('mousedown', onDoc);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDoc);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
+  const go = (fn: () => void) => () => {
+    setOpen(false);
+    fn();
+  };
+  return (
+    <div className="user-menu" ref={ref}>
+      <button type="button" className="btn btn-on-dark btn-small user-btn" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+        <span className="header-email">{email}</span> <span aria-hidden="true">▾</span>
+      </button>
+      {open && (
+        <div className="menu user-menu-list" role="menu">
+          <button type="button" role="menuitem" onClick={go(() => openModal(1))}>
+            Restart briefing
+          </button>
+          <button type="button" role="menuitem" onClick={go(() => openModal(2))}>
+            Set today's goals
+          </button>
+          <button type="button" role="menuitem" onClick={go(() => navigate('/settings'))}>
+            Settings
+          </button>
+          <button type="button" role="menuitem" onClick={go(() => void signOut())}>
+            Sign out
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
 
 export function Header() {
   const { brand, setBrand, brands, period, setPeriod } = useFilters();
@@ -55,12 +101,7 @@ export function Header() {
             <span aria-hidden="true">↻</span>
             <span className="sr-only"> (refresh now)</span>
           </button>
-          <span className="header-email" title={session?.user.email ?? ''}>
-            {session?.user.email}
-          </span>
-          <button type="button" className="btn btn-on-dark btn-small" onClick={() => void signOut()}>
-            Sign out
-          </button>
+          <UserMenu email={session?.user.email ?? ''} />
         </div>
       </div>
       <div className="header-row header-filters">
