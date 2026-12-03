@@ -1,7 +1,10 @@
 import { displayBrand } from '../data/types';
-import { FormEvent, useEffect, useMemo, useState } from 'react';
-import { errorMessage, fetchOpportunity, fetchPriorityRow, fetchProducts, recordSale, saveOpportunity } from '../data/api';
+import { FormEvent, useEffect, useMemo, useRef, useState } from 'react';
+import { errorMessage, fetchLeadSales, fetchOpportunity, fetchPriorityRow, fetchProducts, recordSale, saveOpportunity } from '../data/api';
 import { ContactLinks } from './Contact';
+import { SalesList } from './Sales';
+import { RemoveOpportunityDialog } from './OpportunityActions';
+import { useRefreshAll } from '../lib/useRefreshAll';
 import type { OppLine, OppStage, OpportunityWithLines, ProductRow } from '../data/types';
 import { OPP_DEFAULT_PROBABILITY, OPP_STAGE_LABEL, OPP_STAGES } from '../data/types';
 import { fmtEur } from '../lib/format';
@@ -81,6 +84,10 @@ export function DealDrawer({ leadName, brand, hubspotId, onClose, onChanged, onB
   const [selling, setSelling] = useState(false);
   const [wonDate, setWonDate] = useState(amsDate());
   const [timelineKey, setTimelineKey] = useState(0);
+  const [removingOpp, setRemovingOpp] = useState(false);
+  const closeAfterRemove = useRef(false);
+  const refreshAll = useRefreshAll();
+  const sales = useAsync(() => (key ? fetchLeadSales(key.toLowerCase()) : Promise.resolve([])), [key], { live: true });
 
   useEffect(() => {
     if (!opp.loading) setForm(toForm(leadName, opp.data ?? null));
@@ -159,6 +166,7 @@ export function DealDrawer({ leadName, brand, hubspotId, onClose, onChanged, onB
     opp.reload();
     setTimelineKey((k) => k + 1);
     onChanged?.();
+    refreshAll();
   };
 
   const save = async (e?: FormEvent) => {
@@ -467,9 +475,34 @@ export function DealDrawer({ leadName, brand, hubspotId, onClose, onChanged, onB
                   <button type="button" className="btn btn-ghost" onClick={onClose}>
                     Close
                   </button>
+                  {existing && (
+                    <button type="button" className="btn btn-link btn-danger push-right" onClick={() => setRemovingOpp(true)} disabled={busy}>
+                      Remove opportunity…
+                    </button>
+                  )}
                 </div>
               )}
             </form>
+          )}
+
+          {removingOpp && existing && (
+            <RemoveOpportunityDialog
+              leadName={existing.lead_name}
+              onCancel={() => {
+                setRemovingOpp(false);
+                if (closeAfterRemove.current) onClose();
+              }}
+              onRemoved={() => (closeAfterRemove.current = true)}
+              onFailed={() => (closeAfterRemove.current = false)}
+              onRestored={() => opp.reload()}
+            />
+          )}
+
+          {(sales.data?.length ?? 0) > 0 && (
+            <section className="drawer-section">
+              <h3>Sold</h3>
+              <SalesList sales={sales.data ?? []} showLead={false} />
+            </section>
           )}
 
           {leadKey && (

@@ -6,6 +6,7 @@ import { PriorityDot } from '../components/Priority';
 import type { OppStage, OpportunityView } from '../data/types';
 import { OPEN_OPP_STAGES, OPP_DEFAULT_PROBABILITY, OPP_STAGE_LABEL } from '../data/types';
 import { DealDrawer } from '../components/DealDrawer';
+import { RemoveOpportunityDialog } from '../components/OpportunityActions';
 import { Empty, ErrorBox, Loading } from '../components/ui';
 import { useFilters } from '../lib/filters';
 import { fmtDate, fmtDateTime, fmtEur, fmtInt } from '../lib/format';
@@ -26,14 +27,18 @@ function OppCard({
   onOpen,
   onDragStart,
   onMove,
+  onRemove,
 }: {
   o: OpportunityView;
   brief?: LeadBrief;
   onOpen: () => void;
   onDragStart: (e: DragEvent) => void;
   onMove: (dir: -1 | 1) => void;
+  onRemove: () => void;
 }) {
+  const [menu, setMenu] = useState(false);
   const onKey = (e: KeyboardEvent) => {
+    if (e.target !== e.currentTarget) return;
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
       onOpen();
@@ -60,7 +65,32 @@ function OppCard({
           <PriorityDot priority={brief?.priority} />
           {o.lead_name}
         </strong>
-        <span className="muted small num">{o.probability} %</span>
+        <span className="row-gap">
+          <span className="muted small num">{o.probability} %</span>
+          <span className="card-menu" onClick={(e) => e.stopPropagation()}>
+            <button
+              type="button"
+              className="menu-btn"
+              aria-haspopup="menu"
+              aria-expanded={menu}
+              aria-label={`Actions for ${o.lead_name}`}
+              onClick={() => setMenu((m) => !m)}
+              onKeyDown={(e) => e.key === 'Escape' && (e.preventDefault(), e.stopPropagation(), setMenu(false))}
+            >
+              ⋯
+            </button>
+            {menu && (
+              <span className="menu" role="menu">
+                <button type="button" role="menuitem" onClick={() => (setMenu(false), onOpen())}>
+                  Edit
+                </button>
+                <button type="button" role="menuitem" className="danger" onClick={() => (setMenu(false), onRemove())}>
+                  Remove opportunity…
+                </button>
+              </span>
+            )}
+          </span>
+        </span>
       </div>
       {o.brand && <div className="muted small">{displayBrand(o.brand)}</div>}
       {o.products && <div className="opp-products small">{o.products}</div>}
@@ -101,6 +131,7 @@ export function OpportunitiesPage() {
   const [err, setErr] = useState<string | null>(null);
   const [drawer, setDrawer] = useState<{ leadName: string; brand: string | null; hubspotId: string | null } | null>(null);
   const [showClosed, setShowClosed] = useState(false);
+  const [removing, setRemoving] = useState<OpportunityView | null>(null);
 
   useEffect(() => {
     if (open.data) setItems(open.data);
@@ -247,6 +278,7 @@ export function OpportunitiesPage() {
                         brief={briefs.data?.get(o.lead_key)}
                         onOpen={() => openDrawer(o)}
                         onMove={(dir) => moveBy(o, dir)}
+                        onRemove={() => setRemoving(o)}
                         onDragStart={(e) => {
                           e.dataTransfer.setData('text/plain', o.id);
                           e.dataTransfer.effectAllowed = 'move';
@@ -308,6 +340,16 @@ export function OpportunitiesPage() {
             </ul>
           ))}
       </section>
+
+      {removing && (
+        <RemoveOpportunityDialog
+          leadName={removing.lead_name}
+          onCancel={() => setRemoving(null)}
+          onRemoved={() => setItems((list) => list.filter((x) => x.id !== removing.id))}
+          onFailed={() => setItems((list) => (list.some((x) => x.id === removing.id) ? list : [...list, removing]))}
+          onRestored={refresh}
+        />
+      )}
 
       {drawer && (
         <DealDrawer
