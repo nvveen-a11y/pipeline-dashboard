@@ -27,6 +27,7 @@ import type { DeleteOpportunityResult, DeleteSaleResult, NewSaleLine, Sale, Sale
 import { ruleCommission } from './types';
 import type { Briefing, DailyGoals, DailyGoalsPayload, LeadRead, LeadReadPayload, Priority, PriorityRow, QuickList, SetPriorityPayload } from './types';
 import { PRIORITIES } from './types';
+import type { CommissionMonth, CommissionReport, CommissionReportError, CommissionShareState, CommissionStatus } from './types';
 import { addDays, amsDate, DateRange, rangeInstants, startOfDayInstant, startOfWeek } from '../lib/time';
 
 export const HUBSPOT_PORTAL_ID = '148276904';
@@ -1165,4 +1166,64 @@ export async function restoreOpportunity(o: OpportunityWithLines): Promise<void>
     lost_reason: o.lost_reason,
     lines: o.lines,
   });
+}
+
+// ---- Commissions (Update 8) ------------------------------------------------------------------
+//
+// get_commission_report checks the password inside the database (security definer), so it
+// works with the anon key and no session. Without a password it returns the signed-in
+// user's own report.
+
+export type CommissionReportResult = { report: CommissionReport } | { error: CommissionReportError };
+
+export async function fetchCommissionReport(password?: string): Promise<CommissionReportResult> {
+  const raw = check(
+    await supabase.rpc('get_commission_report', password == null ? {} : { p_password: password }),
+  ) as (Partial<CommissionReport> & { error?: CommissionReportError }) | null;
+  if (raw?.error) return { error: raw.error };
+  const months: CommissionMonth[] = (raw?.months ?? []).map((m) => ({
+    month: String(m.month).slice(0, 10),
+    total_eur: Number(m.total_eur ?? 0),
+    confirmed_eur: Number(m.confirmed_eur ?? 0),
+    open_eur: Number(m.open_eur ?? 0),
+    cancelled_eur: Number(m.cancelled_eur ?? 0),
+    sales: Number(m.sales ?? 0),
+    items: (m.items ?? []).map((i) => ({
+      ...i,
+      date: i.date ? String(i.date).slice(0, 10) : null,
+      qty: Math.max(1, Number(i.qty ?? 1)),
+      commission_eur: Number(i.commission_eur ?? 0),
+      status: (i.status ?? 'pending') as CommissionStatus,
+    })),
+  }));
+  return {
+    report: {
+      title: raw?.title || 'Commissions',
+      generated_at: raw?.generated_at ?? new Date().toISOString(),
+      months: months.sort((a, b) => b.month.localeCompare(a.month)),
+    },
+  };
+}
+
+/** Owner only. At least 10 characters (checked in the database too). */
+export async function setCommissionPassword(password: string, title: string): Promise<void> {
+  check(await supabase.rpc('set_commission_password', { p_password: password, p_title: title }));
+}
+
+/** Owner only: switch the shared link off or on without changing the password. */
+export async function setCommissionSharing(enabled: boolean): Promise<void> {
+  check(await supabase.rpc('set_commission_sharing', { p_enabled: enabled }));
+}
+
+/** Owner only. null = pending. Returns the number of deal lines changed. */
+export async function setSaleConfirmation(saleId: string, status: CommissionStatus | null): Promise<number> {
+  const s = status === 'pending' ? null : status;
+  return Number(check(await supabase.rpc('set_sale_confirmation', { p_sale_id: saleId, p_status: s })) ?? 0);
+}
+
+/** Owner only: current share settings, or null when none are set or they cannot be read. */
+export async function fetchCommissionShare(): Promise<CommissionShareState | null> {
+  const res = await supabase.from('commission_share').select('title,enabled,updated_at').maybeSingle();
+  if (res.error) return null;
+  return (res.data as CommissionShareState | null) ?? null;
 }

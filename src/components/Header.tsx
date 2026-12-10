@@ -16,6 +16,7 @@ const NAV = [
   { to: '/opportunities', label: 'Opportunities' },
   { to: '/insights', label: 'Insights' },
   { to: '/earned', label: 'Earned' },
+  { to: '/commissions', label: 'Commissions' },
   { to: '/settings', label: 'Settings' },
 ];
 

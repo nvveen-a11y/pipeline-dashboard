@@ -652,3 +652,55 @@ export interface DeleteOpportunityResult {
 export function ruleCommission(unitPrice: number): number {
   return Math.round(unitPrice * 12 * 0.15 * 100) / 100;
 }
+
+// ---- Commissions (shareable report, Update 8) -------------------------------------------
+
+export type CommissionStatus = 'confirmed' | 'in_progress' | 'pending' | 'cancelled';
+
+export const COMMISSION_STATUSES: CommissionStatus[] = ['confirmed', 'in_progress', 'pending', 'cancelled'];
+
+export const COMMISSION_STATUS_LABEL: Record<CommissionStatus, string> = {
+  confirmed: 'Confirmed',
+  in_progress: 'In progress',
+  pending: 'Pending',
+  cancelled: 'Cancelled',
+};
+
+export interface CommissionItem {
+  /** null = date not recorded in the old sheet. */
+  date: string | null;
+  customer: string;
+  product: string;
+  qty: number;
+  commission_eur: number;
+  phone: string | null;
+  hubspot_record_id: string | null;
+  status: CommissionStatus;
+  sale_id: string;
+}
+
+export interface CommissionMonth {
+  /** First day of the month, "2026-11-01". */
+  month: string;
+  total_eur: number;
+  confirmed_eur: number;
+  open_eur: number;
+  cancelled_eur: number;
+  sales: number;
+  items: CommissionItem[];
+}
+
+export interface CommissionReport {
+  title: string;
+  generated_at: string;
+  /** Newest first. */
+  months: CommissionMonth[];
+}
+
+export type CommissionReportError = 'wrong_password' | 'locked' | 'password_required';
+
+export interface CommissionShareState {
+  title: string;
+  enabled: boolean;
+  updated_at: string;
+}
