@@ -56,6 +56,9 @@ function UserMenu({ email }: { email: string }) {
           <button type="button" role="menuitem" onClick={go(() => navigate('/settings'))}>
             Settings
           </button>
+          <button type="button" role="menuitem" onClick={go(() => window.location.assign(`${import.meta.env.BASE_URL}tour.html`))}>
+            Tour
+          </button>
           <button type="button" role="menuitem" onClick={go(() => void signOut())}>
             Sign out
           </button>

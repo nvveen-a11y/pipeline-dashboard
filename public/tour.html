@@ -1,0 +1,405 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Pipeline Platform Tour</title>
+<meta name="claude:search" content="A guided, clickable tour of a sales pipeline platform built around HubSpot calling. Each chapter shows a mock-up of one part of the platform with example data and a short explanation: one-click call logging, lead intel, priorities, callback reminders, the morning briefing with goals, the pipeline, the close-the-day report, motivation features and the commissions page. Step through it with Next and Previous buttons or the arrow keys, like a product walkthrough or onboarding carousel.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="robots" content="noindex, nofollow">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+</head><body>
+<style>
+/* VOICE work: a product walkthrough a manager clicks through
+   IDEA a guided demo of the real platform: each chapter is one screen of the product, shown as it is used
+   PICTURE the mock-up of the current screen, drawn large with example data, beside a short explanation
+   COLOUR Online Essentials: paper ground, navy #2F4858 stage, signal green #58FC73, deep green #2A9D4E, gold for the briefing
+   TYPE Fraunces (the briefing's serif) for titles and figures + Inter for text and UI
+   LAYOUT laptop: chapter rail on top, stage with mock-up left (55%) and text right; phone: rail scrolls, mock-up then text */
+:root{color-scheme:light dark;
+--bg:light-dark(#F4F4EE,#0F1A21);--paper:light-dark(#FFFFFF,#16242D);--ink:light-dark(#10181D,#ECF1F3);--soft:light-dark(#4D585F,#A9B6BD);
+--line:light-dark(#E2E2D8,#26353F);--navy:#2F4858;--navy2:#22363F;--sig:#58FC73;--green:light-dark(#2A9D4E,#4CC76F);--gold:#C9A54A;
+--red:#D92D20;--amber:#E8A33D;--teal:#0091AE;--grey:#8A9BAD;--wash:light-dark(#F6F6F1,#1B2B35)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,-apple-system,sans-serif;overflow-x:clip}
+.band{padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+header.band{padding-block:28px 14px}
+.top{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px 24px}
+h1{font:700 clamp(30px,4.4vw,46px)/1.05 Fraunces,Georgia,serif;letter-spacing:-.02em;margin:0}
+.lede{margin:8px 0 0;color:var(--soft);max-width:60ch}
+.back{font-weight:600;color:var(--green);text-decoration:none;white-space:nowrap}
+.back:hover{text-decoration:underline}
+.rail{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:16px 0 4px}
+.rail::-webkit-scrollbar{display:none}
+.rail button{flex:none;appearance:none;border:1px solid var(--line);background:var(--paper);color:var(--soft);border-radius:999px;padding:7px 12px;font:600 13px/1.2 Inter,sans-serif;cursor:pointer;white-space:nowrap}
+.rail button b{color:var(--ink);font-weight:700;margin-right:6px;font-variant-numeric:tabular-nums}
+.rail button[aria-current=true]{background:var(--navy);border-color:var(--navy);color:#fff}
+.rail button[aria-current=true] b{color:var(--sig)}
+.rail button:focus-visible,.nav button:focus-visible{outline:3px solid var(--sig);outline-offset:2px}
+.track{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scroll-behavior:smooth;scrollbar-width:none}
+.track::-webkit-scrollbar{display:none}
+.slide{flex:0 0 100%;scroll-snap-align:start;display:grid;gap:clamp(18px,3vw,40px);padding-block:14px 8px}
+@media(min-width:900px){.slide{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);align-items:center}}
+.stage{background:var(--navy);border-radius:22px;padding:clamp(16px,3vw,34px);min-height:420px;display:grid;place-items:center;position:relative;overflow:hidden}
+.stage::after{content:"Example data";position:absolute;right:16px;bottom:10px;font-size:13px;color:#C8D8E4;opacity:.7}
+.txt h2{font:700 clamp(26px,3vw,36px)/1.1 Fraunces,Georgia,serif;letter-spacing:-.02em;margin:0 0 12px}
+.txt .k{font-weight:700;color:var(--green);font-size:14px;margin:0 0 6px}
+.txt p{margin:0 0 14px;color:var(--soft);max-width:56ch}
+.txt ul{margin:0;padding:0;list-style:none;display:grid;gap:8px}
+.txt li{padding-left:26px;position:relative}
+.txt li::before{content:"";position:absolute;left:4px;top:.5em;width:10px;height:10px;border-radius:3px;background:var(--sig);box-shadow:0 0 0 3px color-mix(in srgb,var(--sig) 25%,transparent)}
+.nav{display:flex;align-items:center;gap:12px;padding-block:14px 36px}
+.nav button{appearance:none;border:1px solid var(--line);background:var(--paper);color:var(--ink);border-radius:12px;padding:11px 18px;font:700 15px/1 Inter,sans-serif;cursor:pointer}
+.nav button.go{background:var(--navy);border-color:var(--navy);color:#fff}
+.nav button:disabled{opacity:.4;cursor:default}
+.bar{flex:1;height:6px;background:var(--line);border-radius:3px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--green);transition:width .3s}
+.count{font-variant-numeric:tabular-nums;color:var(--soft);font-weight:600;white-space:nowrap}
+@media(prefers-reduced-motion:reduce){.track{scroll-behavior:auto}.bar i{transition:none}}
+/* ---- mock-ups: white product surfaces on the navy stage ---- */
+.ui{background:#fff;color:#10181D;border-radius:14px;box-shadow:0 18px 40px rgba(0,0,0,.28);font-size:13px;line-height:1.35;width:100%;max-width:430px}
+.ui .hd{background:#2F4858;color:#fff;border-radius:14px 14px 0 0;padding:10px 14px;display:flex;align-items:center;gap:8px;font-weight:700}
+.ui .bd{padding:12px 14px;display:grid;gap:10px}
+.dot{width:8px;height:8px;border-radius:50%;background:#58FC73;flex:none}
+.lab{font-size:11px;font-weight:800;letter-spacing:.06em;color:#7A7A70}
+.row{display:flex;align-items:center;gap:8px}
+.grow{flex:1}
+.chip{border-radius:6px;padding:2px 7px;font-size:11.5px;font-weight:700;white-space:nowrap}
+.btn{border-radius:8px;padding:6px 11px;font-weight:700;font-size:12.5px;white-space:nowrap;background:#2A9D4E;color:#fff}
+.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.tile{border:1px solid #E4E4DA;border-radius:8px;padding:7px 9px;font-weight:700;font-size:12.5px}
+.t-g{color:#2A9D4E;border-color:#BDEFC8}.t-r{color:#A61B1F;border-color:#F0C9CA}.t-s{background:#2A9D4E;color:#fff;border-color:#2A9D4E}
+.score{display:grid;grid-template-columns:1.2fr 1fr;gap:6px}
+.big{background:#2F4858;color:#fff;border-radius:10px;padding:10px 12px}
+.big b{font:800 34px/1 Inter,sans-serif;display:block}
+.meter{height:6px;background:rgba(255,255,255,.18);border-radius:3px;margin-top:6px}.meter i{display:block;height:100%;border-radius:3px;background:#58FC73}
+.cell{background:#F6F6F1;border:1px solid #E4E4DA;border-radius:8px;padding:6px 9px;font-weight:600;font-size:12px}
+.cell b{font-size:17px;margin-right:4px}
+table.mt{width:100%;border-collapse:collapse;font-size:12.5px}
+table.mt td,table.mt th{padding:7px 6px;border-bottom:1px solid #EEEEE5;text-align:left;white-space:nowrap}
+table.mt th{font-size:11px;color:#7A7A70;font-weight:800}
+.num{text-align:right!important;font-variant-numeric:tabular-nums}
+.flow{display:grid;gap:10px;width:100%;max-width:520px}
+.st{display:grid;grid-template-columns:44px minmax(0,1fr);gap:12px;align-items:center;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:12px 14px;color:#fff}
+.st i{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;background:#58FC73;color:#0E0E0F;font-style:normal;font:800 17px/1 Fraunces,serif}
+.st b{display:block;font-size:15px}.st span{color:#C8D8E4;font-size:13.5px}
+.modal{background:#FFFDF6;color:#10181D;border-radius:18px;padding:18px;width:100%;max-width:440px;box-shadow:0 18px 50px rgba(0,0,0,.35);border-top:6px solid #C9A54A}
+.serif{font-family:Fraunces,Georgia,serif}
+.g4{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.g4 div{border:1px solid #EAE3CF;border-radius:10px;padding:9px 10px;background:#fff}
+.g4 b{display:block;font:700 22px/1.1 Fraunces,serif}
+.g4 span{font-size:11.5px;color:#6B6455}
+.nebula{width:100%;max-width:470px;aspect-ratio:16/10;border-radius:16px;background:radial-gradient(60% 70% at 50% 45%,#3a2a6b 0%,#14203d 55%,#070b16 100%);display:grid;place-items:center;text-align:center;color:#fff;position:relative;overflow:hidden}
+.nebula .glow{position:absolute;border-radius:50%;filter:blur(18px);opacity:.75}
+.nebula .t{position:relative;font:900 clamp(44px,8vw,72px)/1 Inter,sans-serif;background:linear-gradient(92deg,#58FC73,#F7C948 45%,#E0409A 75%,#7B5CFF);-webkit-background-clip:text;background-clip:text;color:transparent}
+.nebula .a{position:relative;font:800 28px/1.1 Inter,sans-serif;margin-top:6px}
+.nebula small{position:relative;display:block;color:#E6F0F6;font-size:13px;margin-top:6px}
+.lock{display:grid;gap:10px;width:100%;max-width:460px}
+.lk{display:grid;grid-template-columns:38px minmax(0,1fr);gap:12px;align-items:start;background:#fff;color:#10181D;border-radius:12px;padding:12px}
+.lk i{width:38px;height:38px;border-radius:10px;background:#E8F7EC;display:grid;place-items:center;font-style:normal}
+.lk svg{width:20px;height:20px;fill:none;stroke:#2A9D4E;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.lk b{display:block}.lk span{color:#4D585F;font-size:13px}
+@media(max-width:600px){.stage{min-height:0;padding:14px}.ui{font-size:12.5px}.nav button{padding:11px 14px}}
+</style>
+
+<header class="band"><div class="wrap">
+  <div class="top">
+    <div>
+      <h1>Inside the pipeline platform</h1>
+      <p class="lede">A short tour of the system behind these commissions: how every call is logged, prioritised and followed up until it becomes a sale.</p>
+    </div>
+    <a class="back" href="./#/commissions">← Back to commissions</a>
+  </div>
+  <nav class="rail" id="rail" aria-label="Chapters"></nav>
+</div></header>
+
+<main class="band"><div class="wrap">
+<div class="track" id="track" tabindex="0" aria-label="Tour">
+
+<section class="slide" id="overview" data-t="The idea">
+  <div class="stage"><div class="flow">
+    <div class="st"><i>1</i><div><b>Call in HubSpot</b><span>One click dials, one click logs the outcome.</span></div></div>
+    <div class="st"><i>2</i><div><b>Logged automatically</b><span>The ContactPad is filled in and saved, tasks closed.</span></div></div>
+    <div class="st"><i>3</i><div><b>Into the pipeline</b><span>Every call, callback, deal and sale lands in one database.</span></div></div>
+    <div class="st"><i>4</i><div><b>Planned and prioritised</b><span>Morning briefing, goals, reminders, what needs attention.</span></div></div>
+    <div class="st"><i>5</i><div><b>Commission</b><span>Each sale counted, confirmed and reported per month.</span></div></div>
+  </div></div>
+  <div class="txt">
+    <p class="k">The idea</p>
+    <h2>From call to commission, without admin in between</h2>
+    <p>Outbound calling produces a lot of small admin: logging outcomes, planning callbacks, tracking deals, adding up commission. The platform does that work in the background, so the time goes to conversations.</p>
+    <ul><li>Built on top of HubSpot and the Spotzer ContactPad, nothing replaced</li><li>Every action is recorded once and reused everywhere</li><li>Works call by call, day by day, month by month</li></ul>
+  </div>
+</section>
+
+<section class="slide" id="card" data-t="The call card">
+  <div class="stage"><div class="ui">
+    <div class="hd"><span class="dot"></span><span class="grow">25 hot leads waiting</span></div>
+    <div class="bd">
+      <div class="row" style="background:#EFFBF1;border:1px solid #BDEFC8;border-radius:8px;padding:7px 9px"><span class="dot" style="background:#2A9D4E"></span><span class="grow">Ready — call <b>Bakkerij Van Dam</b></span><span class="btn">Call</span></div>
+      <div class="score"><div class="big"><b>38</b><span style="font-size:11px;font-weight:700;letter-spacing:.06em">CALLS TODAY</span><div class="meter"><i style="width:63%"></i></div><span style="font-size:11px;color:#C8D8E4">22 to go · goal 60</span></div>
+        <div style="display:grid;gap:5px"><div class="cell"><b>5</b>/ 8 follow-ups</div><div class="cell"><b>2</b>/ 2 opportunities</div><div class="cell" style="background:#EFFBF1"><b style="color:#2A9D4E">1</b>sale · € 178,20</div></div></div>
+      <div class="lab">FOLLOW-UP · SALES</div>
+      <div class="tiles"><div class="tile t-g">General callback</div><div class="tile t-g">Personal callback</div><div class="tile">Opportunity</div><div class="tile t-s">Successful sale</div></div>
+      <div class="lab">NO CONTACT · NOT INTERESTED</div>
+      <div class="tiles"><div class="tile">Voicemail</div><div class="tile">No answer</div><div class="tile t-r">Max attempts</div><div class="tile t-r">Competitor contract</div></div>
+    </div>
+  </div></div>
+  <div class="txt">
+    <p class="k">In HubSpot, on every lead</p>
+    <h2>One click logs the call</h2>
+    <p>A card sits on each lead in HubSpot. Pressing a tile hangs up, fills in the ContactPad (outcome, reason, notes, follow-up date), closes the open tasks and saves. The phone icon on a tile also moves to the next lead and dials it.</p>
+    <ul><li>About 30 seconds of admin saved per call</li><li>The scoreboard shows the day's calls against the goal</li><li>Sales are logged with exactly one product, checked before saving</li></ul>
+  </div>
+</section>
+
+<section class="slide" id="intel" data-t="Lead intel">
+  <div class="stage"><div class="ui">
+    <div class="bd">
+      <div class="row"><span style="font:800 30px/1 Inter;color:#00A38D">8</span><span style="color:#7A7A70;font-weight:700">/10</span><div class="grow"><b style="color:#00A38D">HOT LEAD</b><div style="color:#516F90;font-size:12px">Your read · batch 7/10</div></div><span class="chip" style="background:#E8590C;color:#fff">HOT</span></div>
+      <div style="font-weight:600">Family bakery with two shops and an outdated site; no Google profile for the second shop.</div>
+      <div class="lab">SALES BRIEF</div>
+      <table class="mt"><tbody>
+        <tr><td style="color:#7A7A70">1</td><td><b>Size &amp; founded</b><br><span style="color:#516F90">Since 1987, 2 shops, 14 staff</span></td></tr>
+        <tr><td style="color:#7A7A70">2</td><td><b>Business</b><br><span style="color:#516F90">Bread, pastry, catering for offices</span></td></tr>
+        <tr><td style="color:#7A7A70">6</td><td><b>Website</b><br><span style="color:#516F90">2016 template, not mobile-friendly</span></td></tr>
+        <tr><td style="color:#7A7A70">7</td><td><b>SEO &amp; AI</b><br><span style="color:#516F90">Second shop invisible in Maps</span></td></tr>
+      </tbody></table>
+    </div>
+  </div></div>
+  <div class="txt">
+    <p class="k">Before the call</p>
+    <h2>Every lead arrives with a brief</h2>
+    <p>Lead lists are researched in advance: a score out of 10, the best angle for the call and a seven-point brief on the business, its website and its visibility. The caller can overrule the score with their own read after a conversation.</p>
+    <ul><li>Calls open with a relevant reason, not a script</li><li>Weak leads are filtered out before anyone dials</li><li>Brand (Online Essentials or Cylex) is read from the record</li></ul>
+  </div>
+</section>
+
+<section class="slide" id="priorities" data-t="Priorities">
+  <div class="stage"><div class="ui">
+    <div class="hd">Pipeline · priority</div>
+    <div class="bd" style="gap:0">
+      <table class="mt"><tbody>
+        <tr><td><span class="chip" style="background:#C92A2A;color:#fff">CRITICAL</span></td><td><b>Garage Peeters</b><br><span style="color:#516F90">Proposal out, no conversation for 9 days</span></td></tr>
+        <tr><td><span class="chip" style="background:#E8590C;color:#fff">HOT</span></td><td><b>Studio Lumen</b><br><span style="color:#516F90">Deal in play, missed them on the last call</span></td></tr>
+        <tr><td><span class="chip" style="background:#D9930D;color:#fff">ATTENTION</span></td><td><b>Bloemen Roos</b><br><span style="color:#516F90">Follow-up due today</span></td></tr>
+        <tr><td><span class="chip" style="background:#0091AE;color:#fff">NURTURE</span></td><td><b>Fietsen De Smet</b><br><span style="color:#516F90">Follow-up on 18 Dec</span></td></tr>
+        <tr><td><span class="chip" style="background:#8A9BAD;color:#fff">PARKED</span></td><td><b>Kapsalon Iris</b><br><span style="color:#516F90">6 attempts, never reached</span></td></tr>
+      </tbody></table>
+    </div>
+  </div></div>
+  <div class="txt">
+    <p class="k">Automatic, and overrulable</p>
+    <h2>Nothing slips through</h2>
+    <p>Every open lead gets a priority with a plain reason, worked out from what happened: overdue follow-ups, deals going quiet, missed calls on a hot deal. A lead marked for attention becomes critical on its own after a week without contact.</p>
+    <ul><li>The best opportunities are called first, every day</li><li>Deals that cool down are flagged before they are lost</li><li>Dead ends are parked instead of eating time</li></ul>
+  </div>
+</section>
+
+<section class="slide" id="callbacks" data-t="Callbacks">
+  <div class="stage"><div style="display:grid;gap:14px;width:100%;max-width:440px">
+    <div class="ui" style="max-width:290px">
+      <div class="hd"><span class="grow">Callbacks</span><span class="chip" style="background:#58FC73;color:#10181D">3</span></div>
+      <div class="bd" style="gap:4px">
+        <div class="lab">TODAY</div>
+        <div class="row"><b style="width:44px">14:00</b><span class="grow" style="color:#0B6E87;font-weight:700">Studio Lumen</span><span class="chip" style="background:#EFFBF1;color:#2A9D4E">Deal</span></div>
+        <div class="row"><b style="width:44px">15:30</b><span class="grow" style="color:#0B6E87;font-weight:700">Bloemen Roos</span><span class="chip" style="background:#F6F6F1;color:#555">Call</span></div>
+        <div class="lab">TOMORROW</div>
+        <div class="row"><b style="width:44px">10:00</b><span class="grow" style="color:#0B6E87;font-weight:700">Garage Peeters</span><span class="chip" style="background:#EFFBF1;color:#2A9D4E">Deal</span></div>
+      </div>
+    </div>
+    <div class="ui" style="justify-self:end;max-width:300px;border-top:6px solid #0B6E87">
+      <div class="bd"><div class="lab" style="color:#0B6E87">DEAL NEXT STEP COMING UP</div><div style="font:900 24px/1.1 Inter">In 15 minutes</div><div><b style="color:#0B6E87">Studio Lumen</b> at 14:00</div><div class="row" style="justify-content:flex-end"><span class="btn" style="background:#0B6E87">I got it!</span></div></div>
+    </div>
+  </div></div>
+  <div class="txt">
+    <p class="k">On every HubSpot screen</p>
+    <h2>Every promise kept on time</h2>
+    <p>A small box follows the caller around HubSpot with today's and tomorrow's callbacks and deal steps; each name opens the lead. Fifteen minutes before each one, a reminder appears in the middle of the screen and stays until it is acknowledged.</p>
+    <ul><li>No forgotten callbacks, the most common lost sale</li><li>Each customer appears once, at their earliest moment</li><li>Handled callbacks drop off by themselves</li></ul>
+  </div>
+</section>
+
+<section class="slide" id="briefing" data-t="Briefing & goals">
+  <div class="stage"><div class="modal">
+    <div class="serif" style="font-size:26px;font-weight:700">Good morning, Nathan</div>
+    <div style="color:#6B6455;margin:2px 0 12px">Thursday 10 December</div>
+    <div class="g4">
+      <div><b>7</b><span>on today's agenda · 2 planned this morning</span></div>
+      <div><b>5</b><span>to call first</span></div>
+      <div><b style="color:#2A9D4E">€ 486</b><span>within reach this week</span></div>
+      <div><b style="color:#C92A2A">3</b><span>need your attention</span></div>
+    </div>
+    <div style="margin-top:12px;border-top:1px solid #EAE3CF;padding-top:10px"><div class="lab" style="color:#9A7B2A">TODAY'S GOALS</div>
+      <div class="row" style="flex-wrap:wrap;gap:6px;margin-top:6px"><span class="cell">60 calls</span><span class="cell">8 follow-ups</span><span class="cell">2 opportunities</span><span class="cell">1 sale</span></div></div>
+  </div></div>
+  <div class="txt">
+    <p class="k">Every morning, two clicks</p>
+    <h2>The day starts with a plan</h2>
+    <p>The first visit of the day opens a briefing, like an assistant would give: today's agenda, who to call first, the money within reach and what needs attention. The second click sets the day's goals, which appear straight away in the call card in HubSpot.</p>
+    <ul><li>Goals suggested from the last ten working days</li><li>The agenda ticks itself off as calls are logged</li><li>Can be restarted at any time of day</li></ul>
+  </div>
+</section>
+
+<section class="slide" id="pipeline" data-t="Pipeline">
+  <div class="stage"><div class="ui" style="max-width:470px">
+    <div class="hd"><span class="grow">Money this week</span><span style="color:#58FC73">€ 486 weighted</span></div>
+    <div class="bd">
+      <div class="row" style="flex-wrap:wrap;gap:5px"><span class="chip" style="background:#2F4858;color:#fff">Money this week</span><span class="chip" style="background:#F6F6F1">Hot list</span><span class="chip" style="background:#F6F6F1">Due today</span><span class="chip" style="background:#F6F6F1">Going cold</span></div>
+      <div style="overflow-x:auto"><table class="mt"><thead><tr><th>Lead</th><th>Stage</th><th class="num">Potential</th><th class="num">Weighted</th></tr></thead><tbody>
+        <tr><td><b>Garage Peeters</b></td><td>Proposal · 40%</td><td class="num">€ 549,00</td><td class="num">€ 219,60</td></tr>
+        <tr><td><b>Studio Lumen</b></td><td>Verbal yes · 90%</td><td class="num">€ 178,20</td><td class="num">€ 160,38</td></tr>
+        <tr><td><b>Bloemen Roos</b></td><td>Negotiation · 50%</td><td class="num">€ 160,20</td><td class="num">€ 80,10</td></tr>
+      </tbody></table></div>
+    </div>
+  </div></div>
+  <div class="txt">
+    <p class="k">The dashboard</p>
+    <h2>A pipeline that values itself</h2>
+    <p>Every lead, deal and sale is in one pipeline with its products and potential commission. Each deal carries a chance of closing, so the pipeline shows what it is really worth, and quick lists answer the daily questions in one click.</p>
+    <ul><li>Commission is always 15 % of a year's revenue, calculated automatically</li><li>Sales and deals can be corrected or removed, with undo</li><li>Phone number and HubSpot link on every lead</li></ul>
+  </div>
+</section>
+
+<section class="slide" id="close" data-t="Close the day">
+  <div class="stage"><div class="modal" style="border-top-color:#2F4858">
+    <div class="serif" style="font-size:24px;font-weight:700">Day report</div>
+    <div style="color:#6B6455;margin-bottom:10px">Thursday 10 December · Focus: close Garage Peeters</div>
+    <table class="mt"><tbody>
+      <tr><td>Calls</td><td class="num"><b>64</b> / 60</td><td style="color:#2A9D4E;font-weight:800">✓</td></tr>
+      <tr><td>Conversations</td><td class="num"><b>17</b></td><td></td></tr>
+      <tr><td>Follow-ups</td><td class="num"><b>9</b> / 8</td><td style="color:#2A9D4E;font-weight:800">✓</td></tr>
+      <tr><td>Sales</td><td class="num"><b>2</b> / 1</td><td style="color:#2A9D4E;font-weight:800">✓</td></tr>
+      <tr><td>Commission</td><td class="num"><b>€ 338,40</b></td><td></td></tr>
+    </tbody></table>
+    <div class="row" style="justify-content:flex-end;gap:6px;margin-top:10px"><span class="chip" style="background:#F6F6F1;padding:6px 10px">Download PDF</span><span class="chip" style="background:#2F4858;color:#fff;padding:6px 10px">Email to manager</span></div>
+  </div></div>
+  <div class="txt">
+    <p class="k">At the end of the day</p>
+    <h2>A report that writes itself</h2>
+    <p>Closing the day produces a one-page report: results against the goals, sales and highlights, how the agenda turned out, tomorrow's plan and anything that needs attention. It downloads as a PDF or goes to the manager by email.</p>
+    <ul><li>Same numbers as the morning briefing, never retyped</li><li>Leads that went quiet after a real conversation are flagged</li><li>Any earlier day can be reopened</li></ul>
+  </div>
+</section>
+
+<section class="slide" id="motivation" data-t="Motivation">
+  <div class="stage"><div class="nebula">
+    <span class="glow" style="width:58%;height:70%;left:4%;top:8%;background:#2A9D4E"></span>
+    <span class="glow" style="width:48%;height:60%;right:2%;top:24%;background:#7B5CFF"></span>
+    <span class="glow" style="width:30%;height:40%;left:36%;bottom:-6%;background:#E0409A"></span>
+    <div><div style="position:relative;font-weight:800;letter-spacing:.2em;font-size:13px;color:#E6F0F6">SALE · 2 TODAY</div><div class="t">SALE!</div><div class="a">€ 178,20</div><small>Visibility Package · € 338,40 earned today</small></div>
+  </div></div>
+  <div class="txt">
+    <p class="k">Energy for a calling day</p>
+    <h2>Progress you can feel</h2>
+    <p>Cold calling is a numbers game, so the platform celebrates the numbers: applause at call milestones, a cosmic burst for a new opportunity and a full-screen explosion for a sale. After a slow hour, a pace check asks what is going on, with one-tap answers.</p>
+    <ul><li>Goals turn gold when they are reached</li><li>The pace check keeps the rhythm without micromanaging</li><li>Can be switched to quiet or off at any time</li></ul>
+  </div>
+</section>
+
+<section class="slide" id="commissions" data-t="Commissions">
+  <div class="stage"><div class="ui" style="max-width:470px">
+    <div class="hd"><span class="grow serif" style="font-size:16px">Commissions · Nathan</span><span>‹ November 2026 ›</span></div>
+    <div class="bd">
+      <div class="g4" style="grid-template-columns:repeat(3,minmax(0,1fr))"><div><b>€ 1.510</b><span>total</span></div><div><b style="color:#2A9D4E">€ 783</b><span>confirmed</span></div><div><b style="color:#8A9BAD;text-decoration:line-through">€ 727</b><span>cancelled</span></div></div>
+      <div style="overflow-x:auto"><table class="mt"><tbody>
+        <tr><td>2 Nov</td><td><b>Hotel Zeezicht</b></td><td>Visibility Package</td><td class="num">€ 178,20</td><td><span class="chip" style="background:#E8F7EC;color:#2A9D4E">Confirmed</span></td></tr>
+        <tr><td>4 Nov</td><td><b>Fietsen De Smet</b></td><td>Listings Ultimate</td><td class="num">€ 88,20</td><td><span class="chip" style="background:#E8F7EC;color:#2A9D4E">Confirmed</span></td></tr>
+        <tr style="color:#8A9BAD"><td>12 Nov</td><td><b>Bloemen Roos</b></td><td>Visibility Package</td><td class="num" style="text-decoration:line-through">€ 178,20</td><td><span class="chip" style="background:#FDECEC;color:#C92A2A">Cancelled</span></td></tr>
+      </tbody></table></div>
+    </div>
+  </div></div>
+  <div class="txt">
+    <p class="k">Where this tour started</p>
+    <h2>Commission, month by month</h2>
+    <p>Every sale since June is counted here, with its status from Spotzer: confirmed, in progress or cancelled. New sales from the call card appear automatically. Flick through the months, or see all sales at once.</p>
+    <ul><li>Totals per month, confirmed and cancelled kept apart</li><li>Cancelled sales never count as earned</li><li>Downloadable as a PDF</li></ul>
+  </div>
+</section>
+
+<section class="slide" id="safety" data-t="Safe by design">
+  <div class="stage"><div class="lock">
+    <div class="lk"><i><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></i><div><b>Private by default</b><span>Each person sees only their own data. Without signing in, nothing can be read.</span></div></div>
+    <div class="lk"><i><svg viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="M10.8 12.2 20 3m-4 4 3 3"/></svg></i><div><b>Password-protected sharing</b><span>This page checks its password inside the database, keeps only a scrambled copy and locks after repeated wrong tries.</span></div></div>
+    <div class="lk"><i><svg viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/></svg></i><div><b>Careful automation</b><span>Every step is checked; when something is unclear the platform stops and asks rather than guessing.</span></div></div>
+    <div class="lk"><i><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"/></svg></i><div><b>Stored in the EU</b><span>Data is hosted in Ireland.</span></div></div>
+  </div></div>
+  <div class="txt">
+    <p class="k">Behind the scenes</p>
+    <h2>Built to be trusted</h2>
+    <p>Because it handles customer data and real sales, the platform was built to keep data private and to make no silent mistakes. When it is not sure, it stops and lets the caller decide.</p>
+    <ul><li>Sales logged with exactly one product, checked before saving</li><li>Every change can be traced and corrected</li><li>No passwords stored in readable form</li></ul>
+  </div>
+</section>
+
+</div>
+<div class="nav">
+  <button type="button" id="prev">← Previous</button>
+  <div class="bar" aria-hidden="true"><i id="fill"></i></div>
+  <span class="count" id="count">1 / 11</span>
+  <button type="button" class="go" id="next">Next →</button>
+</div>
+</div></main>
+
+<script>
+{
+  const track = document.getElementById('track');
+  const slides = [...track.querySelectorAll('.slide')];
+  const rail = document.getElementById('rail');
+  const prev = document.getElementById('prev'), next = document.getElementById('next');
+  const fill = document.getElementById('fill'), count = document.getElementById('count');
+  let current = 0;
+
+  rail.innerHTML = slides.map((s, i) =>
+    '<button type="button" data-i="' + i + '"><b>' + (i + 1) + '</b>' + s.dataset.t + '</button>').join('');
+  const pills = [...rail.querySelectorAll('button')];
+
+  function go(i) {
+    i = Math.max(0, Math.min(slides.length - 1, i));
+    track.scrollTo({ left: slides[i].offsetLeft - track.offsetLeft, behavior: 'smooth' });
+    mark(i);
+  }
+  function mark(i) {
+    current = i;
+    pills.forEach((p, k) => p.setAttribute('aria-current', String(k === i)));
+    // Slide the chapter bar sideways only; never scroll the page itself.
+    const p = pills[i];
+    rail.scrollTo({ left: p.offsetLeft - rail.offsetLeft - (rail.clientWidth - p.offsetWidth) / 2, behavior: 'smooth' });
+    prev.disabled = i === 0;
+    next.textContent = i === slides.length - 1 ? 'Back to commissions' : 'Next →';
+    fill.style.width = ((i + 1) / slides.length * 100) + '%';
+    count.textContent = (i + 1) + ' / ' + slides.length;
+    try { history.replaceState(null, '', '#' + slides[i].id); } catch (_) {}
+  }
+
+  rail.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) go(Number(b.dataset.i)); });
+  prev.addEventListener('click', () => go(current - 1));
+  next.addEventListener('click', () => {
+    if (current === slides.length - 1) { location.href = './#/commissions'; return; }
+    go(current + 1);
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.target.closest && e.target.closest('input,textarea,select')) return;
+    if (e.key === 'ArrowRight') { e.preventDefault(); go(current + 1); }
+    if (e.key === 'ArrowLeft') { e.preventDefault(); go(current - 1); }
+  });
+
+  // Follow swipes and trackpad scrolling.
+  let t = null;
+  track.addEventListener('scroll', () => {
+    clearTimeout(t);
+    t = setTimeout(() => {
+      const i = Math.round(track.scrollLeft / track.clientWidth);
+      if (i !== current) mark(i);
+    }, 90);
+  });
+
+  function fromHash() {
+    const i = slides.findIndex((s) => '#' + s.id === location.hash);
+    if (i >= 0) { track.scrollLeft = slides[i].offsetLeft - track.offsetLeft; mark(i); } else mark(0);
+  }
+  addEventListener('hashchange', fromHash);
+  fromHash();
+}
+</script>
+
+</body></html>

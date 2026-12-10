@@ -42,6 +42,25 @@ const ss = {
   },
 };
 
+/** The static platform tour, published beside the app (public/tour.html). */
+export const TOUR_URL = `${import.meta.env.BASE_URL}tour.html`;
+
+const CompassIcon = () => (
+  <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true" focusable="false">
+    <circle cx="8" cy="8" r="6.6" fill="none" stroke="currentColor" strokeWidth="1.4" />
+    <path d="M10.6 5.4 9.1 9.1 5.4 10.6 6.9 6.9z" fill="currentColor" />
+  </svg>
+);
+
+function TourLink({ className = '' }: { className?: string }) {
+  return (
+    <a className={`pbtn pbtn-ghost cm-tour-btn ${className}`} href={TOUR_URL}>
+      <CompassIcon />
+      Take the tour
+    </a>
+  );
+}
+
 const ERROR_TEXT: Record<CommissionReportError, string> = {
   wrong_password: "That password isn't right.",
   locked: 'Too many attempts. Try again in 15 minutes.',
@@ -292,9 +311,12 @@ function Report({ report, owner, onLock }: { report: CommissionReport; owner?: O
                 ))}
               </select>
             </label>
-            <button type="button" className="pbtn pbtn-primary cm-all-btn" onClick={goAll}>
-              See all sales
-            </button>
+            <span className="cm-switch-end">
+              <TourLink />
+              <button type="button" className="pbtn pbtn-primary cm-all-btn" onClick={goAll}>
+                See all sales
+              </button>
+            </span>
           </nav>
           <h2 className="cm-month serif print-only">{fmtMonth(monthKeyOf(cur))}</h2>
           <Tiles total={cur.total_eur} confirmed={cur.confirmed_eur} open={cur.open_eur} cancelled={cur.cancelled_eur} sales={cur.sales} />
@@ -306,6 +328,9 @@ function Report({ report, owner, onLock }: { report: CommissionReport; owner?: O
             <button type="button" className="pbtn pbtn-ghost" onClick={backToMonth}>
               ‹ Back to {cur ? fmtMonth(monthKeyOf(cur)) : 'the month view'}
             </button>
+            <span className="cm-switch-end">
+              <TourLink />
+            </span>
           </div>
           <h2 className="cm-month cm-all-title serif">All sales</h2>
           <Tiles {...grand} />
@@ -390,7 +415,17 @@ export function CommissionsPublic() {
   return (
     <div className="cm-page cm-gate-page">
       <main id="main" className="cm-gate">
-        {busy && password ? <Loading lines={3} label="Opening the report" /> : <PasswordForm title={title} busy={busy} error={error} onSubmit={open} />}
+        {busy && password ? (
+          <Loading lines={3} label="Opening the report" />
+        ) : (
+          <>
+            <PasswordForm title={title} busy={busy} error={error} onSubmit={open} />
+            <div className="cm-gate-tour">
+              <p>See how the platform behind these numbers works.</p>
+              <TourLink />
+            </div>
+          </>
+        )}
       </main>
     </div>
   );

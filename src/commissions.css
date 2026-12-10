@@ -20,7 +20,12 @@
 .print-only.cm-month { text-align: left; }
 .cm-all-title { text-transform: none; text-align: left; margin: 22px 0 14px; }
 .cm-pick select { border: 1px solid #dcd4bf; background: #fff; border-radius: 8px; padding: 9px 10px; min-height: 44px; text-transform: capitalize; }
-.cm-all-btn { margin-left: auto; min-height: 44px; }
+.cm-switch-end { margin-left: auto; display: flex; gap: 10px; flex-wrap: wrap; }
+.cm-all-btn { min-height: 44px; }
+.cm-tour-btn { min-height: 44px; background: #fff; }
+.cm-tour-btn svg { color: var(--p-gold); }
+.cm-gate-tour { margin-top: 18px; text-align: center; display: grid; justify-items: center; gap: 10px; }
+.cm-gate-tour p { margin: 0; color: #6b6556; font-size: 14px; }
 
 /* tiles */
 .cm-tiles { display: grid; grid-template-columns: 1.4fr repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 20px; }
@@ -109,9 +114,10 @@ tr.is-cancelled .cm-customer { font-weight: 500; }
   .cm-wrap { padding: 20px 14px 40px; }
   .cm-switch { gap: 8px; }
   .cm-month { min-width: 0; flex: 1; font-size: 22px; }
-  .cm-pick, .cm-all-btn { flex: 1 1 100%; }
+  .cm-pick, .cm-switch-end { flex: 1 1 100%; }
+  .cm-switch-end > * { flex: 1; justify-content: center; }
   .cm-pick select { width: 100%; }
-  .cm-all-btn { justify-content: center; margin-left: 0; }
+  .cm-switch-end { margin-left: 0; }
   .cm-tile-num { font-size: 22px; }
   .cm-tile-main .cm-tile-num { font-size: 28px; }
   /* table → stacked cards */
