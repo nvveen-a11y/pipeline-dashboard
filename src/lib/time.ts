@@ -47,6 +47,12 @@ export function amsHour(d: Date): number {
   return amsParts(d).hour % 24;
 }
 
+/** Minutes since midnight in Amsterdam for an instant (14:30 → 870). */
+export function amsMinutes(d: Date): number {
+  const p = amsParts(d);
+  return (p.hour % 24) * 60 + p.minute;
+}
+
 /** Amsterdam UTC offset (ms) at a given instant. */
 function offsetMs(d: Date): number {
   const p = amsParts(d);

@@ -704,3 +704,41 @@ export interface CommissionShareState {
   enabled: boolean;
   updated_at: string;
 }
+
+// ---- Calendar (Update 10) -----------------------------------------------------------------
+
+export type CalendarKind = 'callback' | 'next_step' | 'close' | 'sale';
+
+export const CALENDAR_KINDS: CalendarKind[] = ['callback', 'next_step', 'close', 'sale'];
+
+export const CALENDAR_KIND_LABEL: Record<CalendarKind, string> = {
+  callback: 'Callback',
+  next_step: 'Deal next step',
+  close: 'Expected close',
+  sale: 'Sale',
+};
+
+export type CalendarStatus = 'planned' | 'overdue' | 'done' | 'confirmed' | 'in_progress' | 'pending' | 'cancelled';
+
+export interface CalendarItem {
+  kind: CalendarKind;
+  /** Timestamp. */
+  at: string;
+  /** Its day in Europe/Amsterdam, "2026-12-14". */
+  day: string;
+  /** True for 'close' (expected closing day). */
+  all_day: boolean;
+  lead_name: string;
+  lead_key: string;
+  /** Callback note, next step, or products of the deal or sale. */
+  title: string;
+  status: CalendarStatus;
+  commission_eur: number | null;
+  weighted_eur: number | null;
+  stage: string | null;
+  probability: number | null;
+  phone: string | null;
+  hubspot_record_id: string | null;
+  brand: string | null;
+  sale_id: string | null;
+}

@@ -13,6 +13,7 @@ const NAV = [
   { to: '/briefing', label: 'Briefing' },
   { to: '/', label: 'Today', end: true },
   { to: '/pipeline', label: 'Pipeline' },
+  { to: '/calendar', label: 'Calendar' },
   { to: '/opportunities', label: 'Opportunities' },
   { to: '/insights', label: 'Insights' },
   { to: '/earned', label: 'Earned' },

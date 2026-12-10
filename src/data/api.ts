@@ -27,6 +27,7 @@ import type { DeleteOpportunityResult, DeleteSaleResult, NewSaleLine, Sale, Sale
 import { ruleCommission } from './types';
 import type { Briefing, DailyGoals, DailyGoalsPayload, LeadRead, LeadReadPayload, Priority, PriorityRow, QuickList, SetPriorityPayload } from './types';
 import { PRIORITIES } from './types';
+import type { CalendarItem } from './types';
 import type { CommissionMonth, CommissionReport, CommissionReportError, CommissionShareState, CommissionStatus } from './types';
 import { addDays, amsDate, DateRange, rangeInstants, startOfDayInstant, startOfWeek } from '../lib/time';
 
@@ -1227,4 +1228,21 @@ export async function fetchCommissionShare(): Promise<CommissionShareState | nul
   const res = await supabase.from('commission_share').select('title,enabled,updated_at').maybeSingle();
   if (res.error) return null;
   return (res.data as CommissionShareState | null) ?? null;
+}
+
+// ---- Calendar (Update 10) --------------------------------------------------------------------
+
+/** Callbacks, deal next steps, expected closes and sales dated in [from, to] (Amsterdam days). */
+export async function fetchCalendar(from: string, to: string): Promise<CalendarItem[]> {
+  const raw = (check(await supabase.rpc('get_calendar', { p_from: from, p_to: to })) ?? []) as CalendarItem[];
+  const num = (v: unknown) => (v == null ? null : Number(v));
+  return raw.map((i) => ({
+    ...i,
+    day: String(i.day).slice(0, 10),
+    lead_name: i.lead_name ?? '',
+    title: i.title ?? '',
+    commission_eur: num(i.commission_eur),
+    weighted_eur: num(i.weighted_eur),
+    probability: num(i.probability),
+  }));
 }

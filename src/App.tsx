@@ -6,6 +6,7 @@ import { FiltersProvider } from './lib/filters';
 import { SessionProvider, useSession } from './lib/session';
 import { EarnedPage } from './pages/Earned';
 import { CommissionsOwnerPage, CommissionsPublic } from './pages/Commissions';
+import { CalendarPage } from './pages/Calendar';
 import { BriefingPage } from './pages/Briefing';
 import { CloseDayPage } from './pages/CloseDay';
 import { BriefingModal } from './components/BriefingModal';
@@ -48,6 +49,7 @@ function Shell() {
           <Route path="/briefing" element={<BriefingPage />} />
           <Route path="/close" element={<CloseDayPage />} />
           <Route path="/pipeline" element={<PipelinePage />} />
+          <Route path="/calendar" element={<CalendarPage />} />
           <Route path="/opportunities" element={<OpportunitiesPage />} />
           <Route path="/insights" element={<InsightsPage />} />
           <Route path="/earned" element={<EarnedPage />} />
