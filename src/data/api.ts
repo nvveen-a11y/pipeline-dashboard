@@ -1187,7 +1187,8 @@ export async function fetchCommissionReport(password?: string): Promise<Commissi
     confirmed_eur: Number(m.confirmed_eur ?? 0),
     open_eur: Number(m.open_eur ?? 0),
     cancelled_eur: Number(m.cancelled_eur ?? 0),
-    sales: Number(m.sales ?? 0),
+    // Every product unit is a sale (Duda Basic ×2 = 2 sales), as on Earned; the database counts lines.
+    sales: m.items?.length ? m.items.reduce((n, i) => n + Math.max(1, Number(i.qty ?? 1)), 0) : Number(m.sales ?? 0),
     items: (m.items ?? []).map((i) => ({
       ...i,
       date: i.date ? String(i.date).slice(0, 10) : null,
