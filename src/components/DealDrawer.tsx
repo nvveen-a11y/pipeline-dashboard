@@ -1,3 +1,4 @@
+import { ImportantMark } from '../lib/important';
 import { displayBrand } from '../data/types';
 import { FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { errorMessage, fetchLeadSales, fetchOpportunity, fetchPriorityRow, fetchProducts, recordSale, saveOpportunity } from '../data/api';
@@ -214,7 +215,10 @@ export function DealDrawer({ leadName, brand, hubspotId, onClose, onChanged, onB
           <div className="drawer-head">
             <div>
               <p className="eyebrow">{isNew ? 'New opportunity' : 'Opportunity'}</p>
-              <h2 id="deal-title">{form.leadName || 'New opportunity'}</h2>
+              <h2 id="deal-title">
+                {form.leadName || 'New opportunity'}
+                <ImportantMark leadKey={leadKey} />
+              </h2>
               <div className="drawer-meta">
                 {effBrand && <span>{displayBrand(effBrand)}</span>}
               </div>

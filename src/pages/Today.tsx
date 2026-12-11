@@ -1,3 +1,5 @@
+import { ImportantNotesCard } from '../components/ImportantNotesCard';
+import { ImportantMark } from '../lib/important';
 import { displayBrand } from '../data/types';
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -90,6 +92,7 @@ function CallNext({ onOpen, onOpenDeal }: { onOpen: (l: PipelineRow) => void; on
                     <PriorityDot priority={item.priority} />
                     {item.opp.lead_name}
                   </button>
+                  <ImportantMark leadKey={item.opp.lead_key} />
                   <span className={`pill ${item.overdue ? 'pill-bad' : 'pill-warn'}`}>
                     {item.overdue ? 'Next step overdue' : 'Next step due'}
                   </span>
@@ -110,6 +113,7 @@ function CallNext({ onOpen, onOpenDeal }: { onOpen: (l: PipelineRow) => void; on
                     <PriorityDot priority={item.lead.priority} />
                     {item.lead.name}
                   </button>
+                  <ImportantMark leadKey={item.lead.lead_key} />
                   {item.kind === 'overdue' && <span className="pill pill-bad">Overdue &gt; 2 days</span>}
                   {item.kind === 'due' && <span className="pill pill-warn">Due</span>}
                   <ScorePill score={item.lead.effective_score10 ?? item.lead.score10} mine={item.lead.my_score10 != null} batchScore={item.lead.score10} />
@@ -189,6 +193,7 @@ function CriticalNow({ onOpen, reloadKey }: { onOpen: (l: PipelineRow) => void; 
                 <button type="button" className="link-button call-name" onClick={() => onOpen(r)}>
                   {r.name}
                 </button>
+                <ImportantMark leadKey={r.lead_key} />
                 {r.deal_open && r.opportunity_commission_eur != null && (
                   <span className="pill pill-good">{fmtEur(Number(r.opportunity_commission_eur))}</span>
                 )}
@@ -286,6 +291,7 @@ function ClosingThisWeek({ onOpen, reloadKey }: { onOpen: (l: PipelineRow) => vo
                   <strong>
                     <PriorityDot priority={r.priority} />
                     {r.name}
+                    <ImportantMark leadKey={r.lead_key} inert />
                   </strong>
                   <span className="muted small">
                     {r.opportunity_stage ? OPP_STAGE_LABEL[r.opportunity_stage] : ''}
@@ -434,6 +440,8 @@ export function TodayPage() {
 
       <SalesThisMonthList />
       <ClosingThisWeek onOpen={setOpen} reloadKey={callKey} />
+
+      <ImportantNotesCard />
 
       <div className="two-col">
         <div className="col-stack">

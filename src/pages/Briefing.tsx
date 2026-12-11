@@ -1,3 +1,4 @@
+import { ImportantMark } from '../lib/important';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { errorMessage, setDailyGoals } from '../data/api';
@@ -58,10 +59,13 @@ function AgendaRow({ a, onOpen }: { a: AgendaItem; onOpen: () => void }) {
     <li className={`agenda-row ${a.done ? 'is-done' : ''} ${a.status === 'overdue' ? 'is-overdue' : ''}`}>
       <span className="agenda-time num">{fmtTime(a.due_at)}</span>
       <div className="agenda-main">
+        <span className="name-line">
         <button type="button" className="brow-name" onClick={onOpen}>
           <PriorityDot priority={a.priority} />
           {a.lead_name}
         </button>
+        <ImportantMark leadKey={a.lead_key} />
+        </span>
         <span className="agenda-plan">
           {a.plan_note || a.planned_as || (a.item === 'callback' ? 'Call back' : 'Next step')}
           {a.planned_same_day && <span className="tag-gold">Planned this morning</span>}
@@ -211,6 +215,7 @@ export function BriefingPage() {
                 <BriefRow
                   key={c.lead_key}
                   name={c.lead_name}
+                  leadKey={c.lead_key}
                   priority={c.priority}
                   detail={c.reason}
                   meta={c.score10 != null ? `${c.score10}/10` : undefined}
@@ -275,6 +280,7 @@ export function BriefingPage() {
                 <BriefRow
                   key={a.lead_key}
                   name={a.lead_name}
+                  leadKey={a.lead_key}
                   priority={a.priority}
                   detail={a.reason}
                   strongDetail
@@ -302,6 +308,7 @@ export function BriefingPage() {
                 <BriefRow
                   key={`${t.lead_key}-${t.due_at}`}
                   name={t.lead_name}
+                  leadKey={t.lead_key}
                   priority={t.priority}
                   detail={`${fmtTime(t.due_at)} · ${t.note || (t.item === 'callback' ? 'Call back' : 'Next step')}`}
                   potential={t.potential_eur}

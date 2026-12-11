@@ -1,3 +1,4 @@
+import { ImportantMark } from '../lib/important';
 import { displayBrand } from '../data/types';
 import { DragEvent, KeyboardEvent, useEffect, useMemo, useState } from 'react';
 import { errorMessage, fetchClosedOpportunities, fetchOpenOpportunities, fetchPrioritiesFor, LeadBrief, saveOpportunity } from '../data/api';
@@ -64,6 +65,7 @@ function OppCard({
         <strong>
           <PriorityDot priority={brief?.priority} />
           {o.lead_name}
+          <ImportantMark leadKey={o.lead_key} />
         </strong>
         <span className="row-gap">
           <span className="muted small num">{o.probability} %</span>

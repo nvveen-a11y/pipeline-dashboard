@@ -26,6 +26,12 @@ function linesText(meta: Json | null): { text: string; commission: number } | nu
 }
 
 function TimelineItem({ e }: { e: TimelineEvent }) {
+  // Flagged in the HubSpot card with "!": meta.important = true; handled once meta.important_cleared_at is set.
+  const meta = metaObj(e.meta);
+  const important =
+    e.kind === 'outcome' && (meta.important === true || meta.important === 'true')
+      ? { cleared: typeof meta.important_cleared_at === 'string' ? meta.important_cleared_at : null }
+      : null;
   let title: string;
   let tone = '';
   const lines = e.kind === 'opportunity' || e.kind === 'sale' ? linesText(e.meta) : null;
@@ -50,9 +56,20 @@ function TimelineItem({ e }: { e: TimelineEvent }) {
     if (e.outcome === 'not_interested') tone = 'bad';
   }
   return (
-    <li className={`tl-item ${tone ? `tl-${tone}` : ''} tl-${e.kind} ${e.voided_at ? 'tl-voided' : ''}`}>
+    <li className={`tl-item ${tone ? `tl-${tone}` : ''} tl-${e.kind} ${e.voided_at ? 'tl-voided' : ''} ${important && !important.cleared ? 'tl-important' : ''}`}>
       <div className="tl-head">
+        {important && (
+          <span
+            className={`imp-mark ${important.cleared ? 'is-cleared' : ''}`}
+            role="img"
+            aria-label={important.cleared ? `Important note, handled ${fmtDateTime(important.cleared)}` : 'Important note'}
+            title={important.cleared ? `Important note, handled ${fmtDateTime(important.cleared)}` : 'Important note'}
+          >
+            !
+          </span>
+        )}
         <strong>{title}</strong>
+        {important?.cleared && <span className="imp-handled-tag">handled {fmtDateTime(important.cleared)}</span>}
         {e.voided_at && (
           <span className="voided-tag" title={`Removed ${fmtDateTime(e.voided_at)}`}>
             Sale removed

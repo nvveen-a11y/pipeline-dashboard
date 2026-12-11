@@ -1,3 +1,4 @@
+import { ImportantBox, ImportantMark, useImportant } from '../lib/important';
 import { useState } from 'react';
 import { ReadBlock } from './ReadBlock';
 import { PriorityBlock } from './PriorityBlock';
@@ -111,6 +112,8 @@ export function LeadDrawer({
   onChanged?: () => void;
 }) {
   const sales = useAsync(() => fetchLeadSales(lead.lead_key), [lead.lead_key], { live: true });
+  const { map: importantMap, clear: clearImportant } = useImportant();
+  const importantNote = importantMap.get(lead.lead_key);
   const [dealOpen, setDealOpen] = useState(false);
   const [version, setVersion] = useState(0);
 
@@ -137,7 +140,10 @@ export function LeadDrawer({
         <>
           <div className="drawer-head">
             <div>
-              <h2 id="drawer-title">{lead.name}</h2>
+              <h2 id="drawer-title">
+                {lead.name}
+                <ImportantMark leadKey={lead.lead_key} />
+              </h2>
               <div className="drawer-meta">
                 <BrandChip brand={lead.brand} />
                 <StageBadge stage={lead.stage} />
@@ -152,6 +158,8 @@ export function LeadDrawer({
               Close
             </button>
           </div>
+
+          {importantNote && <ImportantBox note={importantNote} onHandled={() => void clearImportant(importantNote)} />}
 
           <section className="drawer-section drawer-section-first">
             <h3>Priority</h3>

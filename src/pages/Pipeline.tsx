@@ -1,3 +1,4 @@
+import { ImportantMark, useImportant } from '../lib/important';
 import { KeyboardEvent, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
@@ -101,23 +102,35 @@ export function PipelinePage() {
     return () => window.clearTimeout(id);
   }, [searchInput, search, params, setParams]);
 
-  useEffect(() => setPage(0), [brand, stage, list, search, sort, ascending, pKey]);
+  // "Important note" filter: only leads with an open important note.
+  const { map: importantMap } = useImportant();
+  const impOnly = params.get('imp') === '1';
+  const impKeysStr = impOnly ? [...importantMap.keys()].sort().join('\n') : null;
+  const leadKeys = impKeysStr === null ? null : impKeysStr ? impKeysStr.split('\n') : [];
+  const toggleImportant = () => {
+    const next = new URLSearchParams(params);
+    if (impOnly) next.delete('imp');
+    else next.set('imp', '1');
+    setParams(next);
+  };
+
+  useEffect(() => setPage(0), [brand, stage, list, search, sort, ascending, pKey, impKeysStr]);
   useEffect(() => setSort(null), [list]);
 
-  const summary = useAsync(() => fetchStageSummary(brand), [brand], { live: true });
-  const counts = useAsync(() => fetchQuickListCounts(brand, search, priorities), [brand, search, pKey], { live: true });
-  const prioCounts = useAsync(() => fetchPriorityCounts(brand, search, list), [brand, search, list], { live: true });
+  const summary = useAsync(() => fetchStageSummary(brand, leadKeys), [brand, impKeysStr], { live: true });
+  const counts = useAsync(() => fetchQuickListCounts(brand, search, priorities, leadKeys), [brand, search, pKey, impKeysStr], { live: true });
+  const prioCounts = useAsync(() => fetchPriorityCounts(brand, search, list, leadKeys), [brand, search, list, impKeysStr], { live: true });
   const money = useAsync(
-    () => (list === 'money' ? fetchMoneySummary(brand, search, priorities) : Promise.resolve(null)),
-    [brand, search, list, pKey],
+    () => (list === 'money' ? fetchMoneySummary(brand, search, priorities, leadKeys) : Promise.resolve(null)),
+    [brand, search, list, pKey, impKeysStr],
     { live: true },
   );
   const table = useAsync(
     () =>
       view === 'board'
         ? Promise.resolve(null)
-        : fetchPipelinePage({ brand, stage, list, priorities, search, sort, ascending, page }),
-    [brand, stage, list, search, sort, ascending, page, pKey, view],
+        : fetchPipelinePage({ brand, stage, list, priorities, leadKeys, search, sort, ascending, page }),
+    [brand, stage, list, search, sort, ascending, page, pKey, view, impKeysStr],
     { live: true },
   );
 
@@ -211,6 +224,18 @@ export function PipelinePage() {
               {p.label} <span className="chip-count num">{prioCounts.data ? fmtInt(prioCounts.data[p.key]) : '…'}</span>
             </button>
           ))}
+          <button
+            type="button"
+            className={`chip imp-chip ${impOnly ? 'on' : ''}`}
+            aria-pressed={impOnly}
+            onClick={toggleImportant}
+            title="Only leads with an open important note"
+          >
+            <span className="imp-mark" aria-hidden="true">
+              !
+            </span>
+            Important note <span className="chip-count num">{fmtInt(importantMap.size)}</span>
+          </button>
           <PriorityHelp />
         </div>
         <div className="segmented segmented-light" role="radiogroup" aria-label="View">
@@ -238,6 +263,7 @@ export function PipelinePage() {
             priorities={priorities}
             counts={prioCounts.data}
             reloadKey={boardKey}
+            leadKeys={leadKeys}
             onOpen={setOpen}
             onChanged={() => {
               prioCounts.reload();
@@ -318,7 +344,9 @@ export function PipelinePage() {
           <Loading lines={10} />
         ) : !table.data?.rows.length ? (
           <Empty>
-            {search
+            {impOnly && !search && !importantMap.size
+              ? 'No leads with an open important note. Flag a note with "!" in the HubSpot card to see it here.'
+              : search
               ? `No leads match "${search}"${listInfo ? ` in ${listInfo.label.toLowerCase()}` : ''}.`
               : priorities.length === 1 && priorities[0] === 'critical' && !listInfo
                 ? 'No critical leads: nicely done.'
@@ -384,6 +412,7 @@ export function PipelinePage() {
                       </td>
                       <td className="cell-name">
                         {r.name}
+                        <ImportantMark leadKey={r.lead_key} />
 
                         {r.my_note && (
                           <div className="cell-sub cell-note" title={r.my_note}>

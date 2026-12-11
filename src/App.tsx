@@ -12,6 +12,9 @@ import { CloseDayPage } from './pages/CloseDay';
 import { BriefingModal } from './components/BriefingModal';
 import { BriefingProvider } from './lib/briefing';
 import { LiveProvider } from './lib/live';
+import { ImportantProvider } from './lib/important';
+import { LeadDrawerByKey } from './components/LeadDrawerByKey';
+import { useState } from 'react';
 import { ToastProvider } from './lib/toast';
 import { InsightsPage } from './pages/Insights';
 import { OpportunitiesPage } from './pages/Opportunities';
@@ -23,6 +26,7 @@ import { TodayPage } from './pages/Today';
 function Shell() {
   const { session, ready } = useSession();
   const { pathname } = useLocation();
+  const [noteLead, setNoteLead] = useState<{ key: string; name: string } | null>(null);
   if (!ready) {
     return (
       <main className="page">
@@ -39,6 +43,7 @@ function Shell() {
     <ToastProvider>
     <FiltersProvider key={session.user.id}>
       <BriefingProvider>
+      <ImportantProvider onOpenLead={(key, name) => setNoteLead({ key, name })}>
       <a href="#main" className="skip-link" onClick={(e) => { e.preventDefault(); document.getElementById('main')?.focus(); }}>
         Skip to content
       </a>
@@ -59,6 +64,8 @@ function Shell() {
         </Routes>
       </main>
       <BriefingModal />
+      {noteLead && <LeadDrawerByKey leadKey={noteLead.key} name={noteLead.name} onClose={() => setNoteLead(null)} />}
+      </ImportantProvider>
       </BriefingProvider>
     </FiltersProvider>
     </ToastProvider>

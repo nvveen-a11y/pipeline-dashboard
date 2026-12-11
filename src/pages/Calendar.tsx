@@ -1,3 +1,4 @@
+import { ImportantBox, ImportantMark, useImportant } from '../lib/important';
 import { KeyboardEvent as ReactKeyboardEvent, ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { fetchCalendar, fetchLeadSales, hubspotUrl } from '../data/api';
@@ -153,6 +154,7 @@ function Chip({ item, onOpen, compact = false, style }: { item: CalendarItem; on
       <span className="cal-item-line">
         <KindIcon kind={item.kind} />
         {!item.all_day && <span className="cal-time">{fmtTime(item.at)}</span>}
+        <ImportantMark leadKey={item.lead_key} inert />
         <span className="cal-lead">{item.lead_name}</span>
         {item.status === 'done' && <Check />}
       </span>
@@ -270,14 +272,24 @@ function MonthView({
 }
 
 function DayList({ items, onOpen, empty }: { items: CalendarItem[]; onOpen: (i: CalendarItem) => void; empty: string }) {
+  const { map } = useImportant();
   if (!items.length) return <p className="cal-empty">{empty}</p>;
   return (
     <ul className="cal-list">
-      {items.map((i) => (
-        <li key={itemKey(i)}>
-          <Chip item={i} onOpen={onOpen} />
-        </li>
-      ))}
+      {items.map((i) => {
+        const note = map.get(i.lead_key);
+        return (
+          <li key={itemKey(i)}>
+            <Chip item={i} onOpen={onOpen} />
+            {note && (
+              <p className="cal-imp-note">
+                <ImportantMark leadKey={i.lead_key} />
+                <span>{note.note}</span>
+              </p>
+            )}
+          </li>
+        );
+      })}
     </ul>
   );
 }
@@ -433,6 +445,8 @@ function ItemDrawer({
 }) {
   const hs = hubspotUrl(item.hubspot_record_id);
   const isDeal = item.kind === 'next_step' || item.kind === 'close';
+  const { map, clear } = useImportant();
+  const note = map.get(item.lead_key);
   return (
     <Drawer labelledBy="cal-item-title" onClose={onClose}>
       {(closeRef) => (
@@ -455,6 +469,7 @@ function ItemDrawer({
               </button>
             </span>
           </div>
+          {note && <ImportantBox note={note} onHandled={() => void clear(note)} />}
           <dl className="cal-dl">
             <Row label="When">
               {fmtDayLong(item.day)}

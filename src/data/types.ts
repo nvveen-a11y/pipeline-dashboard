@@ -742,3 +742,17 @@ export interface CalendarItem {
   brand: string | null;
   sale_id: string | null;
 }
+
+// ---- Important notes (Update 11) ----------------------------------------------------
+
+/** v_important_notes: one row per lead with an open important note. */
+export interface ImportantNote {
+  lead_key: string;
+  lead_name: string;
+  hubspot_record_id: string | null;
+  /** The logged event that carries the note. */
+  client_id: string;
+  note: string;
+  /** When it was logged. */
+  noted_at: string;
+}

@@ -1,3 +1,4 @@
+import { ImportantMark } from '../lib/important';
 import { DragEvent, KeyboardEvent, useEffect, useState } from 'react';
 import { errorMessage, fetchPriorityBoard, PriorityCounts, setPriority } from '../data/api';
 import type { Priority, PriorityRow, QuickList } from '../data/types';
@@ -48,6 +49,7 @@ function Card({
         <strong>
           <PriorityDot priority={r.priority} />
           {r.name}
+          <ImportantMark leadKey={r.lead_key} />
         </strong>
         <span className="card-menu" onClick={(e) => e.stopPropagation()}>
           <button
@@ -110,6 +112,7 @@ export function PriorityBoard({
   priorities,
   counts,
   reloadKey,
+  leadKeys = null,
   onOpen,
   onChanged,
 }: {
@@ -119,10 +122,16 @@ export function PriorityBoard({
   priorities: Priority[];
   counts: PriorityCounts | undefined;
   reloadKey: number;
+  /** "Important note" filter (null = off). */
+  leadKeys?: string[] | null;
   onOpen: (r: PriorityRow) => void;
   onChanged: () => void;
 }) {
-  const q = useAsync(() => fetchPriorityBoard(brand, search, list, priorities, PER_COLUMN), [brand, search, list, priorities.join(','), reloadKey], { live: true });
+  const q = useAsync(
+    () => fetchPriorityBoard(brand, search, list, priorities, PER_COLUMN, leadKeys),
+    [brand, search, list, priorities.join(','), reloadKey, (leadKeys ?? ['∅']).join('\n')],
+    { live: true },
+  );
   const [cols, setCols] = useState<Record<Priority, PriorityRow[]> | null>(null);
   const [over, setOver] = useState<Priority | null>(null);
   const [err, setErr] = useState<string | null>(null);

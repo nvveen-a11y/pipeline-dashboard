@@ -1,3 +1,4 @@
+import { ImportantMark } from '../lib/important';
 import { useMemo, useState } from 'react';
 import { addSaleLine, deleteDealLine, deleteSale, fetchProducts, restoreSale, updateDeal } from '../data/api';
 import type { Priority, ProductRow, Sale, UpdateDealPayload } from '../data/types';
@@ -452,6 +453,7 @@ export function SalesList({
                     <span className="sale-lead">
                       <PriorityDot priority={brief?.priority} />
                       {s.lead_name}
+                      <ImportantMark leadKey={s.lead_key} inert />
                     </span>
                   )}
                   <span className="sale-products">{saleProducts(s)}</span>

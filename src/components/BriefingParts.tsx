@@ -1,3 +1,4 @@
+import { ImportantMark } from '../lib/important';
 import { ReactNode } from 'react';
 import type { AgendaItem, AgendaStatus, Priority } from '../data/types';
 import { fmtDate, fmtEur, fmtInt, fmtTime } from '../lib/format';
@@ -96,6 +97,7 @@ export function GoalRing({ label, done, goal, format = fmtInt }: { label: string
 /** One lead line in a briefing list: name (opens drawer), detail, potential, contact actions. */
 export function BriefRow({
   name,
+  leadKey,
   priority,
   detail,
   strongDetail = false,
@@ -106,6 +108,7 @@ export function BriefRow({
   onOpen,
 }: {
   name: string;
+  leadKey?: string;
   priority?: Priority | null;
   detail?: ReactNode;
   strongDetail?: boolean;
@@ -118,6 +121,7 @@ export function BriefRow({
   return (
     <li className="brow">
       <div className="brow-main">
+        <span className="name-line">
         {onOpen ? (
           <button type="button" className="brow-name" onClick={onOpen}>
             <PriorityDot priority={priority} />
@@ -129,6 +133,8 @@ export function BriefRow({
             {name}
           </span>
         )}
+        <ImportantMark leadKey={leadKey ?? name.trim().toLowerCase()} />
+        </span>
         {detail && <span className={`brow-detail ${strongDetail ? 'is-strong' : ''}`}>{detail}</span>}
         {meta && <span className="brow-meta">{meta}</span>}
       </div>
