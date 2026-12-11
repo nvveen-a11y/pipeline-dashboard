@@ -179,6 +179,9 @@ export function CloseDayPage() {
           <button type="button" className="pbtn pbtn-ghost" onClick={() => void copy()} disabled={!b}>
             {copied ? 'Copied' : 'Copy summary'}
           </button>
+          <Link className="pbtn pbtn-ghost" to={`/daily/${today}`}>
+            Open Daily performance
+          </Link>
         </div>
       </div>
 

@@ -29,6 +29,7 @@ import { ruleCommission } from './types';
 import type { Briefing, DailyGoals, DailyGoalsPayload, LeadRead, LeadReadPayload, Priority, PriorityRow, QuickList, SetPriorityPayload } from './types';
 import { PRIORITIES } from './types';
 import type { CalendarItem } from './types';
+import type { DailyPerformance, WorkDay, WorkItem, WorkItemInput } from './types';
 import type { CommissionMonth, CommissionReport, CommissionReportError, CommissionShareState, CommissionStatus } from './types';
 import { addDays, amsDate, DateRange, rangeInstants, startOfDayInstant, startOfWeek } from '../lib/time';
 
@@ -982,6 +983,10 @@ function arr<T>(v: unknown): T[] {
 /** Everything for one day in one call, so pop-up, page and report always agree. */
 export async function fetchBriefing(day?: string): Promise<Briefing> {
   const raw = check(await supabase.rpc('get_day_briefing', day ? { p_day: day } : {})) as Partial<Briefing> | null;
+  return normalizeBriefing(raw);
+}
+
+function normalizeBriefing(raw: Partial<Briefing> | null): Briefing {
   if (!raw) throw new Error('The briefing came back empty.');
   const money = (raw.money ?? {}) as Partial<Briefing['money']>;
   return {
@@ -1305,4 +1310,63 @@ export async function fetchAttention(): Promise<NeedsAttentionItem[]> {
 
 export async function setAttention(args: SetAttentionArgs): Promise<void> {
   check(await supabase.rpc('set_attention', args));
+}
+
+// ---- Daily performance (Update 14) ----------------------------------------------------
+
+export async function fetchDailyPerformance(day: string): Promise<DailyPerformance> {
+  const raw = check(await supabase.rpc('get_daily_performance', { p_day: day })) as Partial<DailyPerformance> | null;
+  if (!raw) throw new Error('Daily performance came back empty.');
+  const work = arr<WorkItem>(raw.work).slice().sort((a, b) => a.sort - b.sort || a.created_at.localeCompare(b.created_at));
+  return {
+    day: raw.day ?? day,
+    briefing: normalizeBriefing(raw.briefing as Partial<Briefing> | null),
+    goals: raw.goals ?? null,
+    first_call_at: raw.first_call_at ?? null,
+    last_call_at: raw.last_call_at ?? null,
+    hours: arr<{ hour: number; calls: number }>(raw.hours).map((h) => ({ hour: Number(h.hour), calls: Number(h.calls) })),
+    outcomes: arr<{ outcome: string; label: string; count: number }>(raw.outcomes).map((o) => ({ ...o, count: Number(o.count) })),
+    summary: raw.summary ?? null,
+    work,
+    work_minutes: Number(raw.work_minutes ?? 0),
+  };
+}
+
+export async function fetchWorkDays(from: string, to: string): Promise<WorkDay[]> {
+  return arr<WorkDay>(check(await supabase.rpc('get_work_days', { p_from: from, p_to: to })));
+}
+
+/** Adds a work item at the end of the day's list. owner comes from its default. */
+export async function addWorkItem(day: string, input: WorkItemInput, sort: number): Promise<WorkItem> {
+  return check(
+    await supabase
+      .from('work_log')
+      .insert({ day, ...input, sort })
+      .select('id, title, details, category, minutes, link, sort, created_at')
+      .single(),
+  ) as WorkItem;
+}
+
+export async function updateWorkItem(id: string, input: Partial<WorkItemInput>): Promise<void> {
+  check(await supabase.from('work_log').update({ ...input, updated_at: new Date().toISOString() }).eq('id', id));
+}
+
+export async function deleteWorkItem(id: string): Promise<void> {
+  check(await supabase.from('work_log').delete().eq('id', id));
+}
+
+/** Puts a deleted item back with its id, so a later edit still finds it. */
+export async function restoreWorkItem(day: string, item: WorkItem): Promise<void> {
+  const { id, title, details, category, minutes, link, sort, created_at } = item;
+  check(await supabase.from('work_log').insert({ id, day, title, details, category, minutes, link, sort, created_at }));
+}
+
+/** Saves the new order: sort = position. Only rows whose position changed are written. */
+export async function reorderWorkItems(items: { id: string; sort: number }[]): Promise<void> {
+  await Promise.all(items.map((i) => supabase.from('work_log').update({ sort: i.sort }).eq('id', i.id).then(check)));
+}
+
+/** Upserts the day's conclusion; owner is left to its default. */
+export async function saveWorkDaySummary(day: string, summary: string): Promise<void> {
+  check(await supabase.from('work_days').upsert({ day, summary, updated_at: new Date().toISOString() }, { onConflict: 'owner,day' }));
 }

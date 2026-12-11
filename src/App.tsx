@@ -24,6 +24,7 @@ import { PipelinePage } from './pages/Pipeline';
 import { SettingsPage } from './pages/Settings';
 import { SignInPage } from './pages/SignIn';
 import { TodayPage } from './pages/Today';
+import { DailyPage } from './pages/Daily';
 
 function Shell() {
   const { session, ready } = useSession();
@@ -58,6 +59,8 @@ function Shell() {
           <Route path="/close" element={<CloseDayPage />} />
           <Route path="/pipeline" element={<PipelinePage />} />
           <Route path="/calendar" element={<CalendarPage />} />
+          <Route path="/daily" element={<DailyPage />} />
+          <Route path="/daily/:day" element={<DailyPage />} />
           <Route path="/opportunities" element={<OpportunitiesPage />} />
           <Route path="/insights" element={<InsightsPage />} />
           <Route path="/earned" element={<EarnedPage />} />

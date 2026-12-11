@@ -805,3 +805,63 @@ export interface SetAttentionArgs {
   p_set_remind?: boolean;
   p_reason?: string | null;
 }
+
+// ---- Daily performance (Update 14) -------------------------------------------------------
+
+export type WorkCategory = 'calls' | 'sales' | 'admin' | 'tooling' | 'training' | 'meeting' | 'other';
+
+export const WORK_CATEGORIES: { key: WorkCategory; label: string }[] = [
+  { key: 'calls', label: 'Calls' },
+  { key: 'sales', label: 'Sales' },
+  { key: 'admin', label: 'Admin' },
+  { key: 'tooling', label: 'Tooling' },
+  { key: 'training', label: 'Training' },
+  { key: 'meeting', label: 'Meeting' },
+  { key: 'other', label: 'Other' },
+];
+
+/** A work_log row as get_daily_performance returns it. */
+export interface WorkItem {
+  id: string;
+  title: string;
+  details: string | null;
+  category: WorkCategory;
+  minutes: number | null;
+  link: string | null;
+  sort: number;
+  created_at: string;
+}
+
+/** Fields of work_log written by the dashboard (owner and day are not part of an edit). */
+export interface WorkItemInput {
+  title: string;
+  details: string | null;
+  category: WorkCategory;
+  minutes: number | null;
+  link: string | null;
+}
+
+/** get_daily_performance(p_day). */
+export interface DailyPerformance {
+  day: string;
+  briefing: Briefing;
+  goals: DailyGoals | null;
+  first_call_at: string | null;
+  last_call_at: string | null;
+  hours: { hour: number; calls: number }[];
+  outcomes: { outcome: string; label: string; count: number }[];
+  summary: string | null;
+  work: WorkItem[];
+  work_minutes: number;
+}
+
+/** get_work_days(p_from, p_to): one row per day with activity, newest first. */
+export interface WorkDay {
+  day: string;
+  calls: number;
+  sales: number;
+  commission_eur: number;
+  work_items: number;
+  work_minutes: number;
+  has_summary: boolean;
+}
