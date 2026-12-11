@@ -31,7 +31,7 @@ import { outcomeLabel } from '../data/types';
 import { KpiCard, KpiGoal } from '../components/KpiCard';
 import { LeadDrawer } from '../components/LeadDrawer';
 import { BrandChip, Card, Empty, ErrorBox, LeadLinks, Loading, ScorePill } from '../components/ui';
-import { C } from '../lib/colors';
+import { useChartColors } from '../lib/theme';
 import { useFilters } from '../lib/filters';
 import { fmtDate, fmtDateTime, fmtDayShort, fmtDec, fmtEur, fmtInt, fmtPct } from '../lib/format';
 import { dailySeries, goalStatus, Totals, totals, workingDayAverages } from '../lib/metrics';
@@ -330,6 +330,7 @@ const WEEK_ROWS: { key: keyof Totals; label: string }[] = [
 ];
 
 export function TodayPage() {
+  const ch = useChartColors();
   const { brand, period } = useFilters();
   const [open, setOpen] = useState<PipelineRow | null>(null);
   const [openDeal, setOpenDeal] = useState<OpportunityView | null>(null);
@@ -466,13 +467,13 @@ export function TodayPage() {
               <div className="chart" style={{ height: 240 }}>
                 <ResponsiveContainer>
                   <ComposedChart data={calc.series} margin={{ top: 8, right: 8, left: -16, bottom: 0 }}>
-                    <CartesianGrid stroke={C.divider} vertical={false} />
-                    <XAxis dataKey="label" tick={{ fontSize: 11, fill: C.grey }} interval="preserveStartEnd" tickLine={false} />
-                    <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: C.grey }} tickLine={false} axisLine={false} />
-                    <Tooltip formatter={(v: number) => fmtInt(v)} />
+                    <CartesianGrid stroke={ch.grid} vertical={false} />
+                    <XAxis dataKey="label" tick={{ fontSize: 11, fill: ch.axis }} interval="preserveStartEnd" tickLine={false} />
+                    <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: ch.axis }} tickLine={false} axisLine={false} />
+                    <Tooltip formatter={(v: number) => fmtInt(v)} {...ch.tooltip} />
                     <Legend wrapperStyle={{ fontSize: 12 }} />
-                    <Bar dataKey="dials" name="Dials" fill={C.navy} radius={[3, 3, 0, 0]} maxBarSize={28} />
-                    <Line dataKey="connects" name="Conversations" stroke={C.green} strokeWidth={2} dot={{ r: 2 }} />
+                    <Bar dataKey="dials" name="Dials" fill={ch.bar} radius={[3, 3, 0, 0]} maxBarSize={28} />
+                    <Line dataKey="connects" name="Conversations" stroke={ch.line} strokeWidth={2} dot={{ r: 2 }} />
                   </ComposedChart>
                 </ResponsiveContainer>
               </div>

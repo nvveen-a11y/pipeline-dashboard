@@ -12,6 +12,7 @@ import { CloseDayPage } from './pages/CloseDay';
 import { BriefingModal } from './components/BriefingModal';
 import { BriefingProvider } from './lib/briefing';
 import { LiveProvider } from './lib/live';
+import { ThemeProvider } from './lib/theme';
 import { ImportantProvider } from './lib/important';
 import { AttentionProvider } from './lib/attention';
 import { LeadDrawerByKey } from './components/LeadDrawerByKey';
@@ -77,6 +78,14 @@ function Shell() {
 }
 
 export default function App() {
+  return (
+    <ThemeProvider>
+      <AppInner />
+    </ThemeProvider>
+  );
+}
+
+function AppInner() {
   if (configError) {
     return (
       <main className="signin">

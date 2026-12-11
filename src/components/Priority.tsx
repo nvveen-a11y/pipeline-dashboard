@@ -33,7 +33,7 @@ export function PriorityPill({
       : 'Automatic';
   return (
     <span className="prio-wrap">
-      <span className="prio-pill" style={{ background: colorOf(p) }} title={title}>
+      <span className={`prio-pill p-${p}`} title={title}>
         {escalated && (
           <span className="prio-up" aria-hidden="true">
             ↑

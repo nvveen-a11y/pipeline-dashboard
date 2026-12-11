@@ -3,14 +3,13 @@ import { Bar, BarChart, CartesianGrid, ComposedChart, Legend, Line, ResponsiveCo
 import { fetchDaily, fetchDealsDaily, fetchInsightEvents } from '../data/api';
 import { CONVERSATION_OUTCOMES, Outcome } from '../data/types';
 import { Card, Empty, ErrorBox, Loading } from '../components/ui';
-import { C } from '../lib/colors';
+import { useChartColors } from '../lib/theme';
 import { useFilters } from '../lib/filters';
 import { fmtDayShort, fmtInt, fmtPct } from '../lib/format';
 import { totals, weeklyOutcomes } from '../lib/metrics';
 import { amsDate, amsHour, periodLabel, periodRange } from '../lib/time';
 import { useAsync } from '../lib/useAsync';
 
-const axis = { fontSize: 11, fill: C.grey };
 
 function Funnel({ steps }: { steps: { label: string; value: number }[] }) {
   const max = Math.max(1, ...steps.map((s) => s.value));
@@ -41,6 +40,8 @@ function Funnel({ steps }: { steps: { label: string; value: number }[] }) {
 }
 
 export function InsightsPage() {
+  const ch = useChartColors();
+  const axis = { fontSize: 11, fill: ch.axis };
   const { brand, period } = useFilters();
   const today = amsDate();
   const range = periodRange(period, today);
@@ -125,16 +126,16 @@ export function InsightsPage() {
             <div className="chart" style={{ height: 260 }}>
               <ResponsiveContainer>
                 <BarChart data={calc.weeks} margin={{ top: 8, right: 8, left: -16, bottom: 0 }}>
-                  <CartesianGrid stroke={C.divider} vertical={false} />
+                  <CartesianGrid stroke={ch.grid} vertical={false} />
                   <XAxis dataKey="label" tick={axis} tickLine={false} />
                   <YAxis allowDecimals={false} tick={axis} tickLine={false} axisLine={false} />
-                  <Tooltip formatter={(v: number) => fmtInt(v)} />
+                  <Tooltip formatter={(v: number) => fmtInt(v)} {...ch.tooltip} />
                   <Legend wrapperStyle={{ fontSize: 12 }} />
-                  <Bar dataKey="voicemail" name="Voicemail" stackId="o" fill={C.navy} maxBarSize={48} />
-                  <Bar dataKey="no_answer" name="No answer / busy" stackId="o" fill={C.slate} maxBarSize={48} />
-                  <Bar dataKey="mails" name="Mails sent" stackId="o" fill={C.amber} maxBarSize={48} />
-                  <Bar dataKey="not_interested" name="Not interested" stackId="o" fill={C.red} maxBarSize={48} />
-                  <Bar dataKey="won" name="Sales" stackId="o" fill={C.signal} maxBarSize={48} radius={[3, 3, 0, 0]} />
+                  <Bar dataKey="voicemail" name="Voicemail" stackId="o" fill={ch.series[1]} maxBarSize={48} />
+                  <Bar dataKey="no_answer" name="No answer / busy" stackId="o" fill={ch.series[3]} maxBarSize={48} />
+                  <Bar dataKey="mails" name="Mails sent" stackId="o" fill={ch.series[2]} maxBarSize={48} />
+                  <Bar dataKey="not_interested" name="Not interested" stackId="o" fill={ch.series[4]} maxBarSize={48} />
+                  <Bar dataKey="won" name="Sales" stackId="o" fill={ch.series[0]} maxBarSize={48} radius={[3, 3, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -150,11 +151,11 @@ export function InsightsPage() {
             <div className="chart" style={{ height: Math.max(160, calc.reasons.length * 36 + 30) }}>
               <ResponsiveContainer>
                 <BarChart data={calc.reasons} layout="vertical" margin={{ top: 0, right: 24, left: 8, bottom: 0 }}>
-                  <CartesianGrid stroke={C.divider} horizontal={false} />
+                  <CartesianGrid stroke={ch.grid} horizontal={false} />
                   <XAxis type="number" allowDecimals={false} tick={axis} tickLine={false} />
                   <YAxis type="category" dataKey="reason" width={170} tick={axis} tickLine={false} axisLine={false} />
-                  <Tooltip formatter={(v: number) => fmtInt(v)} />
-                  <Bar dataKey="count" name="Leads" fill={C.red} radius={[0, 3, 3, 0]} maxBarSize={22} />
+                  <Tooltip formatter={(v: number) => fmtInt(v)} {...ch.tooltip} />
+                  <Bar dataKey="count" name="Leads" fill={ch.series[4]} radius={[0, 3, 3, 0]} maxBarSize={22} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -171,10 +172,11 @@ export function InsightsPage() {
               <div className="chart" style={{ height: 260 }}>
                 <ResponsiveContainer>
                   <ComposedChart data={calc.hours} margin={{ top: 8, right: 8, left: -16, bottom: 0 }}>
-                    <CartesianGrid stroke={C.divider} vertical={false} />
+                    <CartesianGrid stroke={ch.grid} vertical={false} />
                     <XAxis dataKey="label" tick={axis} tickLine={false} />
                     <YAxis allowDecimals={false} tick={axis} tickLine={false} axisLine={false} />
                     <Tooltip
+                      {...ch.tooltip}
                       formatter={(v: number, name: string) => [fmtInt(v), name]}
                       labelFormatter={(label: string, payload) => {
                         const p = payload?.[0]?.payload as { calls: number; conversations: number } | undefined;
@@ -182,8 +184,8 @@ export function InsightsPage() {
                       }}
                     />
                     <Legend wrapperStyle={{ fontSize: 12 }} />
-                    <Bar dataKey="calls" name="Calls" fill={C.navy} radius={[3, 3, 0, 0]} maxBarSize={28} />
-                    <Line dataKey="conversations" name="Conversations" stroke={C.green} strokeWidth={2} dot={{ r: 2 }} />
+                    <Bar dataKey="calls" name="Calls" fill={ch.bar} radius={[3, 3, 0, 0]} maxBarSize={28} />
+                    <Line dataKey="conversations" name="Conversations" stroke={ch.line} strokeWidth={2} dot={{ r: 2 }} />
                   </ComposedChart>
                 </ResponsiveContainer>
               </div>

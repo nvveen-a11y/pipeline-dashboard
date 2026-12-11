@@ -5,14 +5,13 @@ import { SalesList } from '../components/Sales';
 import type { DealRow, ProductRow } from '../data/types';
 import { displayBrand } from '../data/types';
 import { Card, Empty, ErrorBox, Loading, Progress } from '../components/ui';
-import { C } from '../lib/colors';
+import { useChartColors } from '../lib/theme';
 import { useFilters } from '../lib/filters';
 import { csvNumber, fmtEur, fmtInt, fmtMonth, fmtPct } from '../lib/format';
 import { goalStatus } from '../lib/metrics';
 import { addMonths, amsDate, expectedFraction, monthKey, monthRange } from '../lib/time';
 import { useAsync } from '../lib/useAsync';
 
-const axis = { fontSize: 11, fill: C.grey };
 
 function productName(d: DealRow, products: Map<string, ProductRow>): string {
   const own = [d.product_group, d.tier_name].filter(Boolean).join(' ');
@@ -54,16 +53,18 @@ function downloadCsv(name: string, rows: (string | number)[][]) {
 }
 
 function SmallBars({ data, label }: { data: { name: string; label: string; commission: number; sales: number }[]; label: string }) {
+  const ch = useChartColors();
+  const axis = { fontSize: 11, fill: ch.axis };
   if (!data.length) return <Empty>No deals in this month.</Empty>;
   return (
     <div className="chart" style={{ height: Math.max(120, data.length * 34 + 24) }} aria-label={label}>
       <ResponsiveContainer>
         <BarChart data={data} layout="vertical" margin={{ top: 0, right: 24, left: 8, bottom: 0 }}>
-          <CartesianGrid stroke={C.divider} horizontal={false} />
+          <CartesianGrid stroke={ch.grid} horizontal={false} />
           <XAxis type="number" tick={axis} tickLine={false} tickFormatter={(v: number) => fmtEur(v)} />
           <YAxis type="category" dataKey="label" width={170} tick={axis} tickLine={false} axisLine={false} />
-          <Tooltip formatter={(v: number) => fmtEur(v, true)} />
-          <Bar dataKey="commission" name="Commission" fill={C.green} radius={[0, 3, 3, 0]} maxBarSize={20} />
+          <Tooltip formatter={(v: number) => fmtEur(v, true)} {...ch.tooltip} />
+          <Bar dataKey="commission" name="Commission" fill={ch.series[0]} radius={[0, 3, 3, 0]} maxBarSize={20} />
         </BarChart>
       </ResponsiveContainer>
     </div>

@@ -1,3 +1,4 @@
+import { ThemeSwitcher } from '../lib/theme';
 import { useEffect, useRef, useState } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { signOut } from '../data/api';
@@ -106,6 +107,7 @@ export function Header() {
             <span aria-hidden="true">↻</span>
             <span className="sr-only"> (refresh now)</span>
           </button>
+          <ThemeSwitcher />
           <UserMenu email={session?.user.email ?? ''} />
         </div>
       </div>

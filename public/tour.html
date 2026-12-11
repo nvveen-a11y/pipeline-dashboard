@@ -6,6 +6,18 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 </head><body>
+<script>
+/* Follow the dashboard theme: ?theme=… in the URL, else the saved choice (dash.theme). */
+(function () {
+  var t = null;
+  try { t = new URLSearchParams(location.search).get('theme') || localStorage.getItem('dash.theme'); } catch (e) {}
+  var ok = ['light', 'space', 'black', 'white', 'cool', 'sunny'];
+  if (ok.indexOf(t) < 0) return;
+  var root = document.documentElement;
+  root.setAttribute('data-dash', t);
+  root.setAttribute('data-theme', t === 'space' || t === 'black' || t === 'cool' ? 'dark' : 'light');
+})();
+</script>
 <style>
 /* VOICE work: a product walkthrough a manager clicks through
    IDEA a guided demo of the real platform: each chapter is one screen of the product, shown as it is used
@@ -18,6 +30,12 @@
 --line:light-dark(#E2E2D8,#26353F);--navy:#2F4858;--navy2:#22363F;--sig:#58FC73;--green:light-dark(#2A9D4E,#4CC76F);--gold:#C9A54A;
 --red:#D92D20;--amber:#E8A33D;--teal:#0091AE;--grey:#8A9BAD;--wash:light-dark(#F6F6F1,#1B2B35)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+/* Dashboard themes (Update 13): space/black/cool use the dark palette, light/white the light one, sunny gets warm tones. */
+:root[data-dash=black]{--bg:#1A1B1E;--paper:#222428;--line:#393D43;--wash:#2B2E33}
+:root[data-dash=cool]{--bg:#0B1D2A;--paper:#10283A;--line:#24465E;--wash:#163349}
+:root[data-dash=space]{--bg:#000;--paper:#161B21;--line:#2C353F;--wash:#1F262E}
+:root[data-dash=white]{--bg:#F3F3EF}
+:root[data-dash=sunny]{color-scheme:light;--bg:#FFF4E2;--paper:#FFFDF8;--ink:#3B2306;--soft:#6B4A1F;--line:#F3E1C1;--wash:#FFF3DF;--navy:#9A4A0B;--navy2:#7C3A07}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,-apple-system,sans-serif;overflow-x:clip}
 .band{padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
