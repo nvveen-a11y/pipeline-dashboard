@@ -1,3 +1,4 @@
+import { AttentionFlag } from '../lib/attention';
 import { ImportantMark } from '../lib/important';
 import { useMemo, useState } from 'react';
 import { addSaleLine, deleteDealLine, deleteSale, fetchProducts, restoreSale, updateDeal } from '../data/api';
@@ -452,6 +453,7 @@ export function SalesList({
                   {showLead && (
                     <span className="sale-lead">
                       <PriorityDot priority={brief?.priority} />
+                      <AttentionFlag leadKey={s.lead_key} />
                       {s.lead_name}
                       <ImportantMark leadKey={s.lead_key} inert />
                     </span>

@@ -1,3 +1,4 @@
+import { AttentionFlag } from '../lib/attention';
 import { ImportantMark } from '../lib/important';
 import { displayBrand } from '../data/types';
 import { FormEvent, useEffect, useMemo, useRef, useState } from 'react';
@@ -216,6 +217,7 @@ export function DealDrawer({ leadName, brand, hubspotId, onClose, onChanged, onB
             <div>
               <p className="eyebrow">{isNew ? 'New opportunity' : 'Opportunity'}</p>
               <h2 id="deal-title">
+                <AttentionFlag leadKey={leadKey} />
                 {form.leadName || 'New opportunity'}
                 <ImportantMark leadKey={leadKey} />
               </h2>

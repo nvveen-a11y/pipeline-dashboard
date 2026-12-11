@@ -1,3 +1,4 @@
+import { AttentionFlag, useAttention } from '../lib/attention';
 import { ImportantMark, useImportant } from '../lib/important';
 import { KeyboardEvent, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
@@ -105,8 +106,20 @@ export function PipelinePage() {
   // "Important note" filter: only leads with an open important note.
   const { map: importantMap } = useImportant();
   const impOnly = params.get('imp') === '1';
-  const impKeysStr = impOnly ? [...importantMap.keys()].sort().join('\n') : null;
+  // "⚑ Needs attention" filter: only flagged leads. Both filters on = leads in both.
+  const { map: attentionMap } = useAttention();
+  const attOnly = params.get('att') === '1';
+  const keySets = [impOnly ? new Set(importantMap.keys()) : null, attOnly ? new Set(attentionMap.keys()) : null].filter(Boolean) as Set<string>[];
+  const impKeysStr = keySets.length
+    ? [...keySets[0]].filter((k) => keySets.every((s) => s.has(k))).sort().join('\n')
+    : null;
   const leadKeys = impKeysStr === null ? null : impKeysStr ? impKeysStr.split('\n') : [];
+  const toggleAttention = () => {
+    const next = new URLSearchParams(params);
+    if (attOnly) next.delete('att');
+    else next.set('att', '1');
+    setParams(next);
+  };
   const toggleImportant = () => {
     const next = new URLSearchParams(params);
     if (impOnly) next.delete('imp');
@@ -236,6 +249,15 @@ export function PipelinePage() {
             </span>
             Important note <span className="chip-count num">{fmtInt(importantMap.size)}</span>
           </button>
+          <button
+            type="button"
+            className={`chip att-chip ${attOnly ? 'on' : ''}`}
+            aria-pressed={attOnly}
+            onClick={toggleAttention}
+            title="Only leads flagged ⚑ in the HubSpot card"
+          >
+            <span aria-hidden="true">⚑</span> Needs attention <span className="chip-count num">{fmtInt(attentionMap.size)}</span>
+          </button>
           <PriorityHelp />
         </div>
         <div className="segmented segmented-light" role="radiogroup" aria-label="View">
@@ -344,7 +366,9 @@ export function PipelinePage() {
           <Loading lines={10} />
         ) : !table.data?.rows.length ? (
           <Empty>
-            {impOnly && !search && !importantMap.size
+            {attOnly && !search && !attentionMap.size
+              ? 'No leads flagged ⚑. Flag a lead in the HubSpot card, or with ⚑ Needs attention in the lead details.'
+              : impOnly && !search && !importantMap.size
               ? 'No leads with an open important note. Flag a note with "!" in the HubSpot card to see it here.'
               : search
               ? `No leads match "${search}"${listInfo ? ` in ${listInfo.label.toLowerCase()}` : ''}.`
@@ -411,6 +435,7 @@ export function PipelinePage() {
                         {r.priority_reason && <div className="cell-sub cell-reason" title={r.priority_reason}>{r.priority_reason}</div>}
                       </td>
                       <td className="cell-name">
+                        <AttentionFlag leadKey={r.lead_key} />
                         {r.name}
                         <ImportantMark leadKey={r.lead_key} />
 

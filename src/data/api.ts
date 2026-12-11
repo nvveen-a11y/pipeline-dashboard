@@ -23,7 +23,7 @@ import type {
   Stage,
 } from './types';
 import { brandValues, NO_BRAND, orderBrands, STAGES } from './types';
-import type { ImportantNote } from './types';
+import type { ImportantNote, NeedsAttentionItem, SetAttentionArgs } from './types';
 import type { DeleteOpportunityResult, DeleteSaleResult, NewSaleLine, Sale, SaleLine, UpdateDealPayload } from './types';
 import { ruleCommission } from './types';
 import type { Briefing, DailyGoals, DailyGoalsPayload, LeadRead, LeadReadPayload, Priority, PriorityRow, QuickList, SetPriorityPayload } from './types';
@@ -1294,4 +1294,15 @@ export async function fetchImportantNotes(): Promise<ImportantNote[]> {
 /** Marks the lead's important note as handled (it stays in the history). Returns how many were cleared. */
 export async function clearImportantNote(leadName: string): Promise<number> {
   return Number(check(await supabase.rpc('clear_important_note', { p_lead_name: leadName })) ?? 0);
+}
+
+// ---- Needs attention ----------------------------------------------------------------------
+
+export async function fetchAttention(): Promise<NeedsAttentionItem[]> {
+  const data = check(await supabase.rpc('get_attention')) as NeedsAttentionItem[] | null;
+  return Array.isArray(data) ? data : [];
+}
+
+export async function setAttention(args: SetAttentionArgs): Promise<void> {
+  check(await supabase.rpc('set_attention', args));
 }

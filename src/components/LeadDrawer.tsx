@@ -1,3 +1,4 @@
+import { AttentionFlag, AttentionToggle } from '../lib/attention';
 import { ImportantBox, ImportantMark, useImportant } from '../lib/important';
 import { useState } from 'react';
 import { ReadBlock } from './ReadBlock';
@@ -141,6 +142,7 @@ export function LeadDrawer({
           <div className="drawer-head">
             <div>
               <h2 id="drawer-title">
+                <AttentionFlag leadKey={lead.lead_key} />
                 {lead.name}
                 <ImportantMark leadKey={lead.lead_key} />
               </h2>
@@ -149,6 +151,9 @@ export function LeadDrawer({
                 <StageBadge stage={lead.stage} />
                 <ScorePill score={lead.effective_score10 ?? lead.score10} mine={lead.my_score10 != null} batchScore={lead.score10} />
                 {lead.label && <span className="pill pill-muted">{lead.label}</span>}
+              </div>
+              <div className="drawer-attention">
+                <AttentionToggle lead={{ lead_name: lead.name, lead_key: lead.lead_key, hubspot_record_id: lead.hubspot_record_id }} />
               </div>
               <div className="drawer-contact">
                 <LeadLinks hubspotId={lead.hubspot_record_id} website={lead.website} name={lead.name} phone={lead.phone} />

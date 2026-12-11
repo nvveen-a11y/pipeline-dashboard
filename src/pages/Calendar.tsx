@@ -1,3 +1,4 @@
+import { AttentionFlag, ReminderText, RemindMenu, useAttention } from '../lib/attention';
 import { ImportantBox, ImportantMark, useImportant } from '../lib/important';
 import { KeyboardEvent as ReactKeyboardEvent, ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
@@ -112,6 +113,7 @@ const ICON_PATH: Record<CalendarKind, ReactNode> = {
     </g>
   ),
   sale: <path fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" d="M12.2 4.2A4.6 4.6 0 1 0 12.2 11.8M2.6 7h6.6M2.6 9.2h6.6" />,
+  reminder: <path fill="currentColor" d="M3.5 2h1.3v12H3.5zM5.2 2.5h7.3l-1.6 2.8 1.6 2.8H5.2z" />,
 };
 
 function KindIcon({ kind }: { kind: CalendarKind }) {
@@ -148,12 +150,13 @@ function itemLabel(i: CalendarItem): string {
 function Chip({ item, onOpen, compact = false, style }: { item: CalendarItem; onOpen: (i: CalendarItem) => void; compact?: boolean; style?: React.CSSProperties }) {
   const cls = `cal-item k-${item.kind} s-${item.status} ${item.all_day ? 'is-allday' : ''} ${isMuted(item) ? 'is-muted' : ''}`;
   const sub =
-    item.kind === 'callback' ? null : item.kind === 'next_step' ? item.title : item.kind === 'close' ? `${item.title} · ${money(item)}` : `${item.title} · ${money(item)}`;
+    item.kind === 'callback' ? null : item.kind === 'reminder' ? item.title || null : item.kind === 'next_step' ? item.title : item.kind === 'close' ? `${item.title} · ${money(item)}` : `${item.title} · ${money(item)}`;
   return (
     <button type="button" className={cls} onClick={() => onOpen(item)} aria-label={itemLabel(item)} title={itemLabel(item)} style={style}>
       <span className="cal-item-line">
         <KindIcon kind={item.kind} />
         {!item.all_day && <span className="cal-time">{fmtTime(item.at)}</span>}
+        {item.kind !== 'reminder' && <AttentionFlag leadKey={item.lead_key} />}
         <ImportantMark leadKey={item.lead_key} inert />
         <span className="cal-lead">{item.lead_name}</span>
         {item.status === 'done' && <Check />}
@@ -476,7 +479,7 @@ function ItemDrawer({
               {item.all_day ? ' · all day' : ` · ${fmtTime(item.at)}`}
             </Row>
             {item.title && (
-              <Row label={item.kind === 'callback' ? 'Note' : item.kind === 'next_step' ? 'Next step' : 'Products'}>
+              <Row label={item.kind === 'callback' ? 'Note' : item.kind === 'next_step' ? 'Next step' : item.kind === 'reminder' ? 'Reason' : 'Products'}>
                 <span className="cal-pre">{item.title}</span>
               </Row>
             )}
@@ -498,6 +501,7 @@ function ItemDrawer({
             {item.brand && <Row label="Brand">{item.brand}</Row>}
             <Row label="Phone">{item.phone ? <PhoneLink phone={item.phone} name={item.lead_name} /> : <span className="muted">Not known</span>}</Row>
           </dl>
+          {item.kind === 'reminder' && <ReminderActions item={item} onDone={onClose} />}
           <div className="cal-drawer-buttons">
             {hs && (
               <a className="btn" href={hs} target="_blank" rel="noopener noreferrer">
@@ -523,6 +527,29 @@ function ItemDrawer({
         </div>
       )}
     </Drawer>
+  );
+}
+
+/** Same actions as on the home card: move the reminder, or take the lead off the list. */
+function ReminderActions({ item, onDone }: { item: CalendarItem; onDone: () => void }) {
+  const { map, remove } = useAttention();
+  const a = map.get(item.lead_key);
+  if (!a) return null;
+  return (
+    <div className="cal-reminder-actions">
+      <ReminderText iso={a.remind_at} />
+      <RemindMenu lead={{ lead_name: a.lead_name, lead_key: a.lead_key, hubspot_record_id: a.hubspot_record_id }} current={a.remind_at} />
+      <button
+        type="button"
+        className="btn btn-small btn-ghost att-remove"
+        onClick={() => {
+          void remove(a);
+          onDone();
+        }}
+      >
+        Remove ⚑
+      </button>
+    </div>
   );
 }
 
@@ -679,16 +706,46 @@ export function CalendarPage() {
       return n;
     });
 
+  // ⚑ reminders as their own items; overdue ones show on today.
+  const { list: attentionList } = useAttention();
+  const reminderItems = useMemo<CalendarItem[]>(() => {
+    const now = Date.now();
+    return attentionList
+      .filter((a) => a.remind_at)
+      .map((a) => {
+        const late = new Date(a.remind_at!).getTime() < now;
+        return {
+          kind: 'reminder' as const,
+          at: a.remind_at!,
+          day: late ? today : amsDate(new Date(a.remind_at!)),
+          all_day: false,
+          lead_name: a.lead_name,
+          lead_key: a.lead_key,
+          title: a.reason ?? '',
+          status: late ? ('overdue' as const) : ('planned' as const),
+          commission_eur: null,
+          weighted_eur: null,
+          stage: null,
+          probability: null,
+          phone: a.phone,
+          hubspot_record_id: a.hubspot_record_id,
+          brand: a.brand,
+          sale_id: null,
+        };
+      });
+  }, [attentionList, today]);
+
   const filtered = useMemo(() => {
     if (!items) return [];
+    const all = [...items, ...reminderItems];
     const allowed = brand && brand !== NO_BRAND ? new Set(brandValues(brand).map((b) => b.toLowerCase())) : null;
-    return items.filter((i) => {
+    return all.filter((i) => {
       if (hidden.has(i.kind)) return false;
       if (brand === NO_BRAND) return !i.brand || i.brand === 'Unknown';
       if (allowed) return !!i.brand && allowed.has(i.brand.toLowerCase());
       return true;
     });
-  }, [items, brand, hidden]);
+  }, [items, reminderItems, brand, hidden]);
 
   const byDay = useMemo(() => {
     const m = new Map<DateStr, CalendarItem[]>();

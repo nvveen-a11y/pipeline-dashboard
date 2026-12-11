@@ -1,3 +1,5 @@
+import { overdueFirst, ReminderText, useAttention } from '../lib/attention';
+import { AttentionFlag } from '../lib/attention';
 import { ImportantMark } from '../lib/important';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -62,6 +64,7 @@ function AgendaRow({ a, onOpen }: { a: AgendaItem; onOpen: () => void }) {
         <span className="name-line">
         <button type="button" className="brow-name" onClick={onOpen}>
           <PriorityDot priority={a.priority} />
+          <AttentionFlag leadKey={a.lead_key} />
           {a.lead_name}
         </button>
         <ImportantMark leadKey={a.lead_key} />
@@ -83,6 +86,7 @@ export function BriefingPage() {
   const { data: b, error, loading, reload, openModal } = useBriefing();
   const { session } = useSession();
   const [filter, setFilter] = useState<Filter>('all');
+  const flagged = overdueFirst(useAttention().list);
   const [lead, setLead] = useState<{ key: string; name: string } | null>(null);
   const [now, setNow] = useState(() => new Date());
 
@@ -269,6 +273,35 @@ export function BriefingPage() {
         </section>
 
         <div className="gold-rule" />
+
+        {flagged.length > 0 && (
+          <>
+            <section className="pb-section" aria-labelledby="flag-title">
+              <h2 id="flag-title" className="serif">
+                <span className="att-flag" aria-hidden="true">
+                  ⚑
+                </span>{' '}
+                Needs attention
+              </h2>
+              <ul className="blist">
+                {flagged.map((a) => (
+                  <BriefRow
+                    key={a.lead_key}
+                    name={a.lead_name}
+                    leadKey={a.lead_key}
+                    priority={a.priority}
+                    detail={a.remind_at ? <ReminderText iso={a.remind_at} /> : a.reason ?? a.priority_reason ?? 'Flagged in the HubSpot card'}
+                    meta={a.remind_at && a.reason ? a.reason : a.last_outcome_text ?? undefined}
+                    phone={a.phone}
+                    hubspotId={a.hubspot_record_id}
+                    onOpen={() => open(a.lead_key, a.lead_name)}
+                  />
+                ))}
+              </ul>
+            </section>
+            <div className="gold-rule" />
+          </>
+        )}
 
         <section className="pb-section" aria-labelledby="att-title">
           <h2 id="att-title" className="serif">

@@ -1,3 +1,4 @@
+import { AttentionFlag } from '../lib/attention';
 import { ImportantMark } from '../lib/important';
 import { displayBrand } from '../data/types';
 import { DragEvent, KeyboardEvent, useEffect, useMemo, useState } from 'react';
@@ -64,6 +65,7 @@ function OppCard({
       <div className="opp-card-head">
         <strong>
           <PriorityDot priority={brief?.priority} />
+          <AttentionFlag leadKey={o.lead_key} />
           {o.lead_name}
           <ImportantMark leadKey={o.lead_key} />
         </strong>

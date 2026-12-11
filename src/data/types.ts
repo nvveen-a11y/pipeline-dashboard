@@ -707,15 +707,17 @@ export interface CommissionShareState {
 
 // ---- Calendar (Update 10) -----------------------------------------------------------------
 
-export type CalendarKind = 'callback' | 'next_step' | 'close' | 'sale';
+/** 'reminder' items are added in the dashboard from the ⚑ Needs attention reminders. */
+export type CalendarKind = 'callback' | 'next_step' | 'close' | 'sale' | 'reminder';
 
-export const CALENDAR_KINDS: CalendarKind[] = ['callback', 'next_step', 'close', 'sale'];
+export const CALENDAR_KINDS: CalendarKind[] = ['callback', 'next_step', 'close', 'sale', 'reminder'];
 
 export const CALENDAR_KIND_LABEL: Record<CalendarKind, string> = {
   callback: 'Callback',
   next_step: 'Deal next step',
   close: 'Expected close',
   sale: 'Sale',
+  reminder: 'Herinnering',
 };
 
 export type CalendarStatus = 'planned' | 'overdue' | 'done' | 'confirmed' | 'in_progress' | 'pending' | 'cancelled';
@@ -755,4 +757,51 @@ export interface ImportantNote {
   note: string;
   /** When it was logged. */
   noted_at: string;
+}
+
+// ---- Needs attention (Update 12) --------------------------------------------------------
+
+/**
+ * get_attention(): flagged leads (⚑), soonest reminder first (none last), then priority.
+ * (Called NeedsAttentionItem here: AttentionItem is the briefing's attention list.)
+ */
+export interface NeedsAttentionItem {
+  lead_name: string;
+  lead_key: string;
+  hubspot_record_id: string | null;
+  reason: string | null;
+  /** The user's own reminder. */
+  remind_at: string | null;
+  added_at: string;
+  priority: Priority | null;
+  priority_reason: string | null;
+  score10: number | null;
+  phone: string | null;
+  brand: string | null;
+  attempts: number | null;
+  logs: number | null;
+  last_activity_at: string | null;
+  last_outcome_text: string | null;
+  last_reason_text: string | null;
+  last_note: string | null;
+  next_follow_up_at: string | null;
+  stage: string | null;
+  opportunity_stage: string | null;
+  opportunity_next_step: string | null;
+  opportunity_next_step_at: string | null;
+  important_note: string | null;
+  important_at: string | null;
+}
+
+/** set_attention(...) arguments. */
+export interface SetAttentionArgs {
+  p_lead_name: string;
+  /** false = take it off the list. */
+  p_on?: boolean;
+  p_hubspot_record_id?: string | null;
+  /** ISO timestamp, or null to clear (with p_set_remind). */
+  p_remind_at?: string | null;
+  /** true = set / move / clear the reminder. */
+  p_set_remind?: boolean;
+  p_reason?: string | null;
 }

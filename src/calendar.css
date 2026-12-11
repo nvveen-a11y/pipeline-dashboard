@@ -4,6 +4,7 @@
   --k-next_step: #0b7a8f; --k-next_step-bg: #ddf1f4;
   --k-close: #a07c22; --k-close-bg: #f8eed2;
   --k-sale: #1d6f37; --k-sale-bg: #ddf6e3;
+  --k-reminder: #b54708; --k-reminder-bg: #fffaeb;
 }
 .cal-icon { flex: none; vertical-align: -1px; }
 
@@ -146,3 +147,11 @@
   .cal-summary { gap: 4px 14px; }
   .cal-dl-row { grid-template-columns: 90px minmax(0, 1fr); }
 }
+
+/* ---- Update 12: ⚑ reminders ---- */
+.cal-legend-btn.k-reminder .cal-swatch { background: #f79009; }
+.cal-item.k-reminder { --kc: #b54708; --kbg: #fffaeb; }
+.cal-item.k-reminder.s-overdue { --kc: var(--red); --kbg: #fffaeb; box-shadow: inset 3px 0 0 var(--red); }
+.cal-item.k-reminder.s-overdue .cal-time { color: var(--red); font-weight: 600; }
+.k-reminder-text { color: #b54708; }
+.cal-reminder-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 6px 0 12px; }

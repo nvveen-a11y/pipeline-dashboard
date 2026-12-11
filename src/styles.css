@@ -699,3 +699,41 @@ button.imp-mark:focus-visible { box-shadow: 0 0 0 3px rgba(240, 68, 56, 0.35); o
 .cal-imp-note { display: flex; gap: 4px; align-items: flex-start; margin: 4px 0 6px 6px; font-size: 12px; color: #b42318; white-space: pre-wrap; }
 .cal-imp-note .imp-mark { margin: 1px 2px 0 0; }
 .cal-item .imp-mark { width: 14px; height: 14px; font-size: 10px; margin: 0 2px; }
+
+/* ---- Update 12: Needs attention (⚑) ---- */
+.att-flag { color: #f79009; font-size: 13px; line-height: 1; margin-right: 4px; flex: none; }
+.att-card { margin-bottom: 20px; border-color: #fedf89; background: #fffaeb; box-shadow: inset 4px 0 0 #f79009; }
+.att-card h2 { display: flex; align-items: center; gap: 6px; color: #b54708; }
+.att-count { display: inline-block; min-width: 22px; text-align: center; padding: 1px 7px; border-radius: 999px; background: #f79009; color: #fff; font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.att-list { list-style: none; margin: 0; padding: 0; }
+.att-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 10px 0; border-top: 1px solid #fedf89; }
+.att-row:first-child { border-top: 0; padding-top: 0; }
+.att-main { display: grid; gap: 3px; min-width: 0; }
+.att-line { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.att-name { font-weight: 700; }
+.att-hs { font-size: 12px; }
+.att-meta { display: flex; gap: 6px 14px; flex-wrap: wrap; align-items: center; font-size: 13px; }
+.att-reason { margin: 0; font-size: 13px; color: #b54708; }
+.att-remind { font-variant-numeric: tabular-nums; color: #b54708; white-space: nowrap; }
+.att-remind.is-late { color: var(--red); }
+.att-late { font-weight: 700; }
+.att-actions { display: flex; gap: 6px; align-items: center; }
+.att-btn, .att-remove { min-height: 34px; }
+.att-remove { color: #b54708; }
+.att-menu-wrap { position: relative; display: inline-block; }
+.att-menu { right: 0; left: auto; top: calc(100% + 4px); min-width: 200px; }
+.att-pick { display: flex; gap: 6px; padding: 6px 8px; }
+.att-pick input { border: 1px solid var(--divider); border-radius: 6px; padding: 4px 6px; font: inherit; font-size: 13px; }
+.att-toggle-wrap { display: inline-flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.att-toggle { color: #b54708; border-color: #fedf89; }
+.att-toggle.on { background: #fffaeb; border-color: #f79009; font-weight: 700; }
+.drawer-attention { margin-top: 8px; }
+.att-chip.on { background: #f79009; border-color: #f79009; color: #fff; }
+.att-chip span[aria-hidden] { color: #f79009; }
+.att-chip.on span[aria-hidden] { color: #fff; }
+@media (max-width: 640px) {
+  .att-row { grid-template-columns: minmax(0, 1fr); }
+  .att-actions { justify-content: flex-start; }
+  .att-btn, .att-remove { min-height: 40px; min-width: 64px; }
+  .att-menu { left: 0; right: auto; }
+}

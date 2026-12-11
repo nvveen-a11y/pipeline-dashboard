@@ -1,3 +1,4 @@
+import { AttentionFlag } from '../lib/attention';
 import { ImportantMark } from '../lib/important';
 import { ReactNode } from 'react';
 import type { AgendaItem, AgendaStatus, Priority } from '../data/types';
@@ -125,11 +126,13 @@ export function BriefRow({
         {onOpen ? (
           <button type="button" className="brow-name" onClick={onOpen}>
             <PriorityDot priority={priority} />
+            <AttentionFlag leadKey={leadKey ?? name.trim().toLowerCase()} />
             {name}
           </button>
         ) : (
           <span className="brow-name">
             <PriorityDot priority={priority} />
+            <AttentionFlag leadKey={leadKey ?? name.trim().toLowerCase()} />
             {name}
           </span>
         )}

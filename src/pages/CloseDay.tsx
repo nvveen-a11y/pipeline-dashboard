@@ -1,10 +1,11 @@
+import { overdueFirst, ReminderText, useAttention } from '../lib/attention';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { fetchBriefing } from '../data/api';
-import type { Briefing } from '../data/types';
+import type { Briefing, NeedsAttentionItem } from '../data/types';
 import { StatusMark, statusLabel } from '../components/BriefingParts';
 import { ErrorBox, Loading } from '../components/ui';
-import { fmtEur, fmtInt, fmtLongDate, fmtTalk, fmtTime } from '../lib/format';
+import { fmtDateTime, fmtEur, fmtInt, fmtLongDate, fmtTalk, fmtTime } from '../lib/format';
 import { displayName, getProfile, storageGet, storageSet } from '../lib/profile';
 import { useSession } from '../lib/session';
 import { amsDate } from '../lib/time';
@@ -37,7 +38,7 @@ function allGoalsReached(b: Briefing): boolean {
 }
 
 /** Plain-text summary for email and clipboard. */
-function summaryText(b: Briefing, name: string, comment: string): string {
+function summaryText(b: Briefing, name: string, comment: string, flagged: NeedsAttentionItem[] = []): string {
   const lines: string[] = [];
   lines.push(`Day report ${b.day} — ${name}`);
   if (b.goals?.focus) lines.push(`Focus: ${b.goals.focus}`);
@@ -58,6 +59,11 @@ function summaryText(b: Briefing, name: string, comment: string): string {
   lines.push('', 'TOMORROW');
   if (b.tomorrow.length) for (const t of b.tomorrow) lines.push(`- ${fmtTime(t.due_at)} ${t.lead_name}${t.note ? `: ${t.note}` : ''}`);
   else lines.push('- Nothing planned yet');
+  if (flagged.length) {
+    lines.push('', '⚑ NEEDS ATTENTION (flagged)');
+    for (const a of flagged)
+      lines.push(`- ${a.lead_name}${a.remind_at ? ` · herinnering ${fmtDateTime(a.remind_at)}${new Date(a.remind_at).getTime() < Date.now() ? ' (te laat)' : ''}` : ''}${a.reason ? ` · ${a.reason}` : ''}`);
+  }
   lines.push('', 'NEEDS ATTENTION');
   if (b.attention.length) for (const a of b.attention) lines.push(`- ${a.lead_name}: ${a.reason}`);
   else lines.push('- Nothing slipping');
@@ -104,6 +110,9 @@ export function CloseDayPage() {
   const [comment, setComment] = useState(() => storageGet(commentKey) ?? '');
   const [copied, setCopied] = useState(false);
   const [party, setParty] = useState(false);
+  // ⚑ flagged leads are a now-list: shown on today's report only.
+  const attentionList = useAttention().list;
+  const flagged = day === today ? overdueFirst(attentionList) : [];
 
   useEffect(() => setComment(storageGet(commentKey) ?? ''), [commentKey]);
   useEffect(() => {
@@ -133,7 +142,7 @@ export function CloseDayPage() {
     window.print();
   };
 
-  const text = b ? summaryText(b, name, comment) : '';
+  const text = b ? summaryText(b, name, comment, flagged) : '';
   const mailto = `mailto:${encodeURIComponent(managerEmail)}?subject=${encodeURIComponent(title)}&body=${encodeURIComponent(text)}`;
 
   const copy = async () => {
@@ -288,6 +297,25 @@ export function CloseDayPage() {
                 <p className="r-muted">Nothing planned yet.</p>
               )}
             </section>
+
+            {flagged.length > 0 && (
+              <section className="rsec" aria-labelledby="r-flag">
+                <h2 id="r-flag" className="eyebrow">
+                  ⚑ Needs attention
+                </h2>
+                <ul className="rlist">
+                  {flagged.map((a) => (
+                    <li key={a.lead_key}>
+                      <span>{a.lead_name}</span>
+                      <span>
+                        {a.remind_at ? <ReminderText iso={a.remind_at} /> : <span className="r-muted">no reminder</span>}
+                        {a.reason ? <span className="r-muted"> · {a.reason}</span> : null}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
 
             <section className="rsec" aria-labelledby="r-att">
               <h2 id="r-att" className="eyebrow">

@@ -13,6 +13,7 @@ import { BriefingModal } from './components/BriefingModal';
 import { BriefingProvider } from './lib/briefing';
 import { LiveProvider } from './lib/live';
 import { ImportantProvider } from './lib/important';
+import { AttentionProvider } from './lib/attention';
 import { LeadDrawerByKey } from './components/LeadDrawerByKey';
 import { useState } from 'react';
 import { ToastProvider } from './lib/toast';
@@ -43,6 +44,7 @@ function Shell() {
     <ToastProvider>
     <FiltersProvider key={session.user.id}>
       <BriefingProvider>
+      <AttentionProvider>
       <ImportantProvider onOpenLead={(key, name) => setNoteLead({ key, name })}>
       <a href="#main" className="skip-link" onClick={(e) => { e.preventDefault(); document.getElementById('main')?.focus(); }}>
         Skip to content
@@ -66,6 +68,7 @@ function Shell() {
       <BriefingModal />
       {noteLead && <LeadDrawerByKey leadKey={noteLead.key} name={noteLead.name} onClose={() => setNoteLead(null)} />}
       </ImportantProvider>
+      </AttentionProvider>
       </BriefingProvider>
     </FiltersProvider>
     </ToastProvider>
