@@ -1,5 +1,7 @@
+import { GapMark } from '../lib/gaps';
 import { AttentionFlag } from '../lib/attention';
 import { AttentionCard } from '../components/AttentionCard';
+import { FollowUpCard } from '../components/FollowUpCard';
 import { ImportantNotesCard } from '../components/ImportantNotesCard';
 import { ImportantMark } from '../lib/important';
 import { displayBrand } from '../data/types';
@@ -92,6 +94,7 @@ function CallNext({ onOpen, onOpenDeal }: { onOpen: (l: PipelineRow) => void; on
                 <div className="call-main">
                   <button type="button" className="link-button call-name" onClick={() => onOpenDeal(item.opp)}>
                     <PriorityDot priority={item.priority} />
+                    <GapMark leadKey={item.opp.lead_key} />
                     <AttentionFlag leadKey={item.opp.lead_key} />
                     {item.opp.lead_name}
                   </button>
@@ -114,6 +117,7 @@ function CallNext({ onOpen, onOpenDeal }: { onOpen: (l: PipelineRow) => void; on
                 <div className="call-main">
                   <button type="button" className="link-button call-name" onClick={() => onOpen(item.lead)}>
                     <PriorityDot priority={item.lead.priority} />
+                    <GapMark leadKey={item.lead.lead_key} />
                     <AttentionFlag leadKey={item.lead.lead_key} />
                     {item.lead.name}
                   </button>
@@ -195,6 +199,7 @@ function CriticalNow({ onOpen, reloadKey }: { onOpen: (l: PipelineRow) => void; 
             <li key={r.lead_key} className="call-item call-critical">
               <div className="call-main">
                 <button type="button" className="link-button call-name" onClick={() => onOpen(r)}>
+                  <GapMark leadKey={r.lead_key} />
                   <AttentionFlag leadKey={r.lead_key} />
                   {r.name}
                 </button>
@@ -295,6 +300,7 @@ function ClosingThisWeek({ onOpen, reloadKey }: { onOpen: (l: PipelineRow) => vo
                 <span className="closing-name">
                   <strong>
                     <PriorityDot priority={r.priority} />
+                    <GapMark leadKey={r.lead_key} />
                     <AttentionFlag leadKey={r.lead_key} />
                     {r.name}
                     <ImportantMark leadKey={r.lead_key} inert />
@@ -396,6 +402,7 @@ export function TodayPage() {
         Today{period !== 'today' && <span className="muted"> · {periodLabel(period).toLowerCase()}</span>}
       </h1>
       <AttentionCard />
+      <FollowUpCard />
       <SalesHero />
       <PlanForToday reloadKey={callKey} />
       {q.error && <ErrorBox message={q.error} onRetry={q.reload} />}

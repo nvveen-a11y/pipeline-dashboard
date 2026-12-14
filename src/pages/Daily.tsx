@@ -5,6 +5,7 @@ import {
   addWorkItem,
   deleteWorkItem,
   errorMessage,
+  fetchCalledLeadKeys,
   fetchDailyPerformance,
   fetchWorkDays,
   reorderWorkItems,
@@ -23,6 +24,7 @@ import { useChartColors } from '../lib/theme';
 import { useToast } from '../lib/toast';
 import { addDays, amsDate, startOfWeek } from '../lib/time';
 import { useAsync } from '../lib/useAsync';
+import { useGaps } from '../lib/gaps';
 
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -307,7 +309,29 @@ function Hero({ p }: { p: DailyPerformance }) {
         First call <strong className="num">{p.first_call_at ? fmtTime(p.first_call_at) : '–'}</strong> · last activity{' '}
         <strong className="num">{p.last_call_at ? fmtTime(p.last_call_at) : '–'}</strong> · <strong className="num">{fmtInt(d.leads_touched)}</strong> leads
       </p>
+      <GapsCalled day={p.day} />
     </section>
+  );
+}
+
+/**
+ * How many of the leads that need a follow-up (↻) were called on this day. The list is
+ * today's list: a lead drops out once a callback is booked, so earlier days show
+ * the leads that still need a follow-up now.
+ */
+function GapsCalled({ day }: { day: string }) {
+  const { keys, loaded } = useGaps();
+  const today = amsDate();
+  const called = useAsync(() => fetchCalledLeadKeys(day), [day], { live: day === today });
+  if (!loaded || !keys.size || !called.data) return null;
+  let n = 0;
+  for (const k of keys) if (called.data.has(k)) n++;
+  return (
+    <p className="dp-gapstat">
+      <span className="gap-mark" aria-hidden="true">↻</span>
+      <Link to="/pipeline?filter=needs-follow-up">Needs follow-up</Link>: <strong className="num">{fmtInt(n)}</strong> of{' '}
+      <strong className="num">{fmtInt(keys.size)}</strong> called {day === today ? 'today' : 'this day'}
+    </p>
   );
 }
 

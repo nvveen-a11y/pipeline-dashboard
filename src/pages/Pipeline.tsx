@@ -1,3 +1,4 @@
+import { GapMark, useGaps } from '../lib/gaps';
 import { AttentionFlag, useAttention } from '../lib/attention';
 import { ImportantMark, useImportant } from '../lib/important';
 import { KeyboardEvent, useEffect, useState } from 'react';
@@ -109,7 +110,14 @@ export function PipelinePage() {
   // "⚑ Needs attention" filter: only flagged leads. Both filters on = leads in both.
   const { map: attentionMap } = useAttention();
   const attOnly = params.get('att') === '1';
-  const keySets = [impOnly ? new Set(importantMap.keys()) : null, attOnly ? new Set(attentionMap.keys()) : null].filter(Boolean) as Set<string>[];
+  // "↻ Needs follow-up" filter (?filter=needs-follow-up): spoken-to leads with no follow-up left.
+  const { keys: gapKeys, loaded: gapsLoaded } = useGaps();
+  const gapOnly = params.get('filter') === 'needs-follow-up';
+  const keySets = [
+    impOnly ? new Set(importantMap.keys()) : null,
+    attOnly ? new Set(attentionMap.keys()) : null,
+    gapOnly ? gapKeys : null,
+  ].filter(Boolean) as Set<string>[];
   const impKeysStr = keySets.length
     ? [...keySets[0]].filter((k) => keySets.every((s) => s.has(k))).sort().join('\n')
     : null;
@@ -118,6 +126,12 @@ export function PipelinePage() {
     const next = new URLSearchParams(params);
     if (attOnly) next.delete('att');
     else next.set('att', '1');
+    setParams(next);
+  };
+  const toggleGaps = () => {
+    const next = new URLSearchParams(params);
+    if (gapOnly) next.delete('filter');
+    else next.set('filter', 'needs-follow-up');
     setParams(next);
   };
   const toggleImportant = () => {
@@ -219,6 +233,15 @@ export function PipelinePage() {
             {l.label} <span className="chip-count num">{counts.data ? fmtInt(counts.data[l.key]) : '…'}</span>
           </button>
         ))}
+        <button
+          type="button"
+          className={`chip gap-chip ${gapOnly ? 'on' : ''}`}
+          aria-pressed={gapOnly}
+          onClick={toggleGaps}
+          title="Leads you spoke to (callback booked or a deal) that have no follow-up left"
+        >
+          <span aria-hidden="true">↻</span> Needs follow-up <span className="chip-count num">{gapsLoaded ? fmtInt(gapKeys.size) : '…'}</span>
+        </button>
       </div>
       {counts.error && <ErrorBox message={counts.error} onRetry={counts.reload} />}
 
@@ -366,7 +389,9 @@ export function PipelinePage() {
           <Loading lines={10} />
         ) : !table.data?.rows.length ? (
           <Empty>
-            {attOnly && !search && !attentionMap.size
+            {gapOnly && !search && gapsLoaded && !gapKeys.size
+              ? 'Nobody needs a follow-up: every lead you spoke to has a callback or next step.'
+              : attOnly && !search && !attentionMap.size
               ? 'No leads flagged ⚑. Flag a lead in the HubSpot card, or with ⚑ Needs attention in the lead details.'
               : impOnly && !search && !importantMap.size
               ? 'No leads with an open important note. Flag a note with "!" in the HubSpot card to see it here.'
@@ -435,6 +460,7 @@ export function PipelinePage() {
                         {r.priority_reason && <div className="cell-sub cell-reason" title={r.priority_reason}>{r.priority_reason}</div>}
                       </td>
                       <td className="cell-name">
+                        <GapMark leadKey={r.lead_key} />
                         <AttentionFlag leadKey={r.lead_key} />
                         {r.name}
                         <ImportantMark leadKey={r.lead_key} />

@@ -865,3 +865,38 @@ export interface WorkDay {
   work_minutes: number;
   has_summary: boolean;
 }
+
+// ---- Needs follow-up (Update 15) -------------------------------------------------------
+
+/** get_follow_up_gaps() / v_follow_up_gaps: spoken-to leads with no visible follow-up. */
+export interface FollowUpGap {
+  lead_key: string;
+  name: string;
+  hubspot_record_id: string | null;
+  phone: string | null;
+  brand: string | null;
+  stage: string | null;
+  priority: Priority | null;
+  priority_rank: number | null;
+  score10: number | null;
+  deal_open: boolean;
+  opportunity_stage: string | null;
+  opportunity_commission_eur: number | null;
+  /** When you last actually spoke (callback booked / deal). */
+  last_conversation_at: string;
+  /** null = a deal event. */
+  last_conversation_outcome: 'generic_callback' | 'personal_callback' | null;
+  /** Last voicemail / no answer / busy. */
+  last_missed_at: string | null;
+  last_activity_at: string | null;
+  last_outcome: string | null;
+  last_outcome_text: string | null;
+  last_note: string | null;
+  next_follow_up_at: string | null;
+  opportunity_next_step_at: string | null;
+  /** Calls since that conversation. */
+  tries_since: number;
+  days_since_conversation: number;
+  /** e.g. "Not reached since your callback · 2 attempts". */
+  gap_reason: string;
+}

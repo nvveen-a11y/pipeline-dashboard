@@ -1,3 +1,4 @@
+import { GapsLine } from './FollowUpCard';
 import { FormEvent, KeyboardEvent, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { errorMessage, fetchTodayGoals, setDailyGoals } from '../data/api';
@@ -33,7 +34,7 @@ function Tile({ label, value, sub }: { label: string; value: string; sub?: strin
   );
 }
 
-function Step1({ b, onGoals, onFull }: { b: Briefing; onGoals: () => void; onFull: () => void }) {
+function Step1({ b, onGoals, onFull, onGaps }: { b: Briefing; onGoals: () => void; onFull: () => void; onGaps: () => void }) {
   const plannedMorning = b.agenda.filter((a) => a.planned_same_day).length;
   const lists: { title: string; rows: { key: string; name: string; prio?: Briefing['call_first'][number]['priority']; text: string; eur?: number | null }[] }[] = [
     {
@@ -52,6 +53,7 @@ function Step1({ b, onGoals, onFull }: { b: Briefing; onGoals: () => void; onFul
         <Tile label="Money within reach" value={fmtEur(b.money.weighted_eur)} sub={`${fmtEur(b.money.commission_eur)} if all close`} />
         <Tile label="Needs your attention" value={fmtInt(b.attention.length)} />
       </div>
+      <GapsLine onNavigate={onGaps} />
       <div className="plists">
         {lists.map((l) => (
           <section key={l.title}>
@@ -279,6 +281,7 @@ export function BriefingModal() {
                 closeModal();
                 navigate('/briefing');
               }}
+              onGaps={closeModal}
             />
           )
         ) : (

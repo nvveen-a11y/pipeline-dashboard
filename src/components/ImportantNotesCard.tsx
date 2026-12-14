@@ -1,3 +1,4 @@
+import { GapMark } from '../lib/gaps';
 import { useState } from 'react';
 import { hubspotUrl } from '../data/api';
 import { daysAgo, useImportant } from '../lib/important';
@@ -26,6 +27,7 @@ export function ImportantNotesCard() {
               </span>
               <div className="imp-main">
                 <div className="imp-lead">
+                  <GapMark leadKey={n.lead_key} />
                   <button type="button" className="link-button" onClick={() => setLead({ key: n.lead_key, name: n.lead_name })}>
                     {n.lead_name}
                   </button>

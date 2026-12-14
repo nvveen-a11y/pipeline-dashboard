@@ -15,6 +15,7 @@ import { LiveProvider } from './lib/live';
 import { ThemeProvider } from './lib/theme';
 import { ImportantProvider } from './lib/important';
 import { AttentionProvider } from './lib/attention';
+import { GapsProvider } from './lib/gaps';
 import { LeadDrawerByKey } from './components/LeadDrawerByKey';
 import { useState } from 'react';
 import { ToastProvider } from './lib/toast';
@@ -47,6 +48,7 @@ function Shell() {
     <FiltersProvider key={session.user.id}>
       <BriefingProvider>
       <AttentionProvider>
+      <GapsProvider>
       <ImportantProvider onOpenLead={(key, name) => setNoteLead({ key, name })}>
       <a href="#main" className="skip-link" onClick={(e) => { e.preventDefault(); document.getElementById('main')?.focus(); }}>
         Skip to content
@@ -72,6 +74,7 @@ function Shell() {
       <BriefingModal />
       {noteLead && <LeadDrawerByKey leadKey={noteLead.key} name={noteLead.name} onClose={() => setNoteLead(null)} />}
       </ImportantProvider>
+      </GapsProvider>
       </AttentionProvider>
       </BriefingProvider>
     </FiltersProvider>

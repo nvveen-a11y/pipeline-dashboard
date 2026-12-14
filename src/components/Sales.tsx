@@ -1,3 +1,4 @@
+import { GapMark } from '../lib/gaps';
 import { AttentionFlag } from '../lib/attention';
 import { ImportantMark } from '../lib/important';
 import { useMemo, useState } from 'react';
@@ -453,6 +454,7 @@ export function SalesList({
                   {showLead && (
                     <span className="sale-lead">
                       <PriorityDot priority={brief?.priority} />
+                      <GapMark leadKey={s.lead_key} />
                       <AttentionFlag leadKey={s.lead_key} />
                       {s.lead_name}
                       <ImportantMark leadKey={s.lead_key} inert />

@@ -1,3 +1,4 @@
+import { GapMark } from '../lib/gaps';
 import { outcomeLabel } from '../data/types';
 import { useState } from 'react';
 import { hubspotUrl } from '../data/api';
@@ -43,6 +44,7 @@ export function AttentionCard() {
                   <span className="att-flag" aria-hidden="true">
                     ⚑
                   </span>
+                  <GapMark leadKey={a.lead_key} />
                   <button type="button" className="link-button att-name" onClick={() => setLead({ key: a.lead_key, name: a.lead_name })}>
                     {a.lead_name}
                   </button>

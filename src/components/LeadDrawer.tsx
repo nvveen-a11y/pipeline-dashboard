@@ -1,3 +1,4 @@
+import { GapMark } from '../lib/gaps';
 import { AttentionFlag, AttentionToggle } from '../lib/attention';
 import { ImportantBox, ImportantMark, useImportant } from '../lib/important';
 import { useState } from 'react';
@@ -142,6 +143,7 @@ export function LeadDrawer({
           <div className="drawer-head">
             <div>
               <h2 id="drawer-title">
+                <GapMark leadKey={lead.lead_key} />
                 <AttentionFlag leadKey={lead.lead_key} />
                 {lead.name}
                 <ImportantMark leadKey={lead.lead_key} />

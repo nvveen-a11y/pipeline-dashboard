@@ -1,3 +1,5 @@
+import { GapMark } from '../lib/gaps';
+import { GapsLine } from '../components/FollowUpCard';
 import { overdueFirst, ReminderText, useAttention } from '../lib/attention';
 import { AttentionFlag } from '../lib/attention';
 import { ImportantMark } from '../lib/important';
@@ -64,6 +66,7 @@ function AgendaRow({ a, onOpen }: { a: AgendaItem; onOpen: () => void }) {
         <span className="name-line">
         <button type="button" className="brow-name" onClick={onOpen}>
           <PriorityDot priority={a.priority} />
+          <GapMark leadKey={a.lead_key} />
           <AttentionFlag leadKey={a.lead_key} />
           {a.lead_name}
         </button>
@@ -167,6 +170,8 @@ export function BriefingPage() {
             </div>
           )}
         </section>
+
+        <GapsLine />
 
         <div className="gold-rule" />
 

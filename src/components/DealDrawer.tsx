@@ -1,3 +1,4 @@
+import { GapMark } from '../lib/gaps';
 import { AttentionFlag } from '../lib/attention';
 import { ImportantMark } from '../lib/important';
 import { displayBrand } from '../data/types';
@@ -217,6 +218,7 @@ export function DealDrawer({ leadName, brand, hubspotId, onClose, onChanged, onB
             <div>
               <p className="eyebrow">{isNew ? 'New opportunity' : 'Opportunity'}</p>
               <h2 id="deal-title">
+                <GapMark leadKey={leadKey} />
                 <AttentionFlag leadKey={leadKey} />
                 {form.leadName || 'New opportunity'}
                 <ImportantMark leadKey={leadKey} />

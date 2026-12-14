@@ -30,6 +30,7 @@ import type { Briefing, DailyGoals, DailyGoalsPayload, LeadRead, LeadReadPayload
 import { PRIORITIES } from './types';
 import type { CalendarItem } from './types';
 import type { DailyPerformance, WorkDay, WorkItem, WorkItemInput } from './types';
+import type { FollowUpGap } from './types';
 import type { CommissionMonth, CommissionReport, CommissionReportError, CommissionShareState, CommissionStatus } from './types';
 import { addDays, amsDate, DateRange, rangeInstants, startOfDayInstant, startOfWeek } from '../lib/time';
 
@@ -1369,4 +1370,20 @@ export async function reorderWorkItems(items: { id: string; sort: number }[]): P
 /** Upserts the day's conclusion; owner is left to its default. */
 export async function saveWorkDaySummary(day: string, summary: string): Promise<void> {
   check(await supabase.from('work_days').upsert({ day, summary, updated_at: new Date().toISOString() }, { onConflict: 'owner,day' }));
+}
+
+// ---- Needs follow-up (Update 15) ------------------------------------------------------
+
+/** Spoken-to leads that dropped out of every list; ordered by priority, then latest conversation. */
+export async function fetchFollowUpGaps(): Promise<FollowUpGap[]> {
+  return arr<FollowUpGap>(check(await supabase.rpc('get_follow_up_gaps')));
+}
+
+/** Lead keys called (call_start) on an Amsterdam day. */
+export async function fetchCalledLeadKeys(day: string): Promise<Set<string>> {
+  const { fromIso, toIso } = rangeInstants({ from: day, to: day });
+  const rows = await fetchAll<{ lead_key: string | null }>((from, to) =>
+    supabase.from('events').select('lead_key').eq('kind', 'call_start').gte('occurred_at', fromIso).lt('occurred_at', toIso).range(from, to),
+  );
+  return new Set(rows.map((r) => r.lead_key).filter((k): k is string => !!k));
 }

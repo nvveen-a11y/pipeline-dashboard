@@ -1,3 +1,4 @@
+import { GapMark } from '../lib/gaps';
 import { AttentionFlag, ReminderText, RemindMenu, useAttention } from '../lib/attention';
 import { ImportantBox, ImportantMark, useImportant } from '../lib/important';
 import { KeyboardEvent as ReactKeyboardEvent, ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -156,6 +157,7 @@ function Chip({ item, onOpen, compact = false, style }: { item: CalendarItem; on
       <span className="cal-item-line">
         <KindIcon kind={item.kind} />
         {!item.all_day && <span className="cal-time">{fmtTime(item.at)}</span>}
+        <GapMark leadKey={item.lead_key} />
         {item.kind !== 'reminder' && <AttentionFlag leadKey={item.lead_key} />}
         <ImportantMark leadKey={item.lead_key} inert />
         <span className="cal-lead">{item.lead_name}</span>

@@ -1,3 +1,4 @@
+import { GapMark } from '../lib/gaps';
 import { AttentionFlag } from '../lib/attention';
 import { ImportantMark } from '../lib/important';
 import { displayBrand } from '../data/types';
@@ -65,6 +66,7 @@ function OppCard({
       <div className="opp-card-head">
         <strong>
           <PriorityDot priority={brief?.priority} />
+          <GapMark leadKey={o.lead_key} />
           <AttentionFlag leadKey={o.lead_key} />
           {o.lead_name}
           <ImportantMark leadKey={o.lead_key} />

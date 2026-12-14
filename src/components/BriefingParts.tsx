@@ -1,3 +1,4 @@
+import { GapMark } from '../lib/gaps';
 import { AttentionFlag } from '../lib/attention';
 import { ImportantMark } from '../lib/important';
 import { ReactNode } from 'react';
@@ -126,12 +127,14 @@ export function BriefRow({
         {onOpen ? (
           <button type="button" className="brow-name" onClick={onOpen}>
             <PriorityDot priority={priority} />
+            <GapMark leadKey={leadKey ?? name.trim().toLowerCase()} />
             <AttentionFlag leadKey={leadKey ?? name.trim().toLowerCase()} />
             {name}
           </button>
         ) : (
           <span className="brow-name">
             <PriorityDot priority={priority} />
+            <GapMark leadKey={leadKey ?? name.trim().toLowerCase()} />
             <AttentionFlag leadKey={leadKey ?? name.trim().toLowerCase()} />
             {name}
           </span>
