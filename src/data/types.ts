@@ -900,3 +900,43 @@ export interface FollowUpGap {
   /** e.g. "Not reached since your callback · 2 attempts". */
   gap_reason: string;
 }
+
+// ---- Shared performance report (Update 16) ----------------------------------------------
+
+export interface PerfDay {
+  day: string;
+  numbers: {
+    calls: number; talk_seconds: number; conversations: number; follow_ups: number; no_contact: number;
+    not_interested: number; leads_touched: number; first_call_at: string | null; last_activity_at: string | null;
+  };
+  hours: { hour: number; calls: number }[];
+  outcomes: { label: string; count: number }[];
+  opportunities: { customer: string; stage: string; probability: number | null; products: string | null; potential_commission_eur: number | null }[];
+  sales: { customer: string; product: string; qty: number; commission_eur: number }[];
+  goals: { calls: number | null; follow_ups: number | null; opportunities: number | null; sales: number | null; commission_eur: number | null; focus: string | null } | null;
+  work: { title: string; details: string | null; category: WorkCategory; minutes: number | null; link: string | null }[];
+  summary: string | null;
+}
+
+export interface PerfMonthDay {
+  day: string; calls: number; talk_seconds: number; conversations: number; follow_ups: number; opportunities: number;
+  sales: number; commission_eur: number; work_items: number; work_minutes: number; has_summary: boolean;
+}
+
+export interface PerfMonth {
+  month: string;
+  days: PerfMonthDay[];
+  totals: { working_days: number; calls: number; talk_seconds: number; conversations: number; follow_ups: number; opportunities: number; sales: number; commission_eur: number; work_items: number; work_minutes: number };
+  averages: { calls_per_day: number | null; talk_minutes_per_day: number | null; conversations_per_day: number | null; follow_ups_per_day: number | null; conversation_rate_pct: number | null; sales_per_week: number | null };
+  best_day: { day: string; calls: number } | null;
+}
+
+/** get_performance_report(p_password, p_day, p_month). */
+export interface PerformanceReport {
+  title: string;
+  generated_at: string;
+  /** 'YYYY-MM-01', newest first. */
+  months: string[];
+  day: PerfDay | null;
+  month: PerfMonth | null;
+}

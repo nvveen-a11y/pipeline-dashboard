@@ -31,6 +31,7 @@ import { PRIORITIES } from './types';
 import type { CalendarItem } from './types';
 import type { DailyPerformance, WorkDay, WorkItem, WorkItemInput } from './types';
 import type { FollowUpGap } from './types';
+import type { PerfDay, PerfMonth, PerfMonthDay, PerformanceReport } from './types';
 import type { CommissionMonth, CommissionReport, CommissionReportError, CommissionShareState, CommissionStatus } from './types';
 import { addDays, amsDate, DateRange, rangeInstants, startOfDayInstant, startOfWeek } from '../lib/time';
 
@@ -1386,4 +1387,72 @@ export async function fetchCalledLeadKeys(day: string): Promise<Set<string>> {
     supabase.from('events').select('lead_key').eq('kind', 'call_start').gte('occurred_at', fromIso).lt('occurred_at', toIso).range(from, to),
   );
   return new Set(rows.map((r) => r.lead_key).filter((k): k is string => !!k));
+}
+
+// ---- Shared performance report (Update 16) --------------------------------------------
+//
+// Same password, on/off switch and lockout as the commissions report (checked in the
+// database). password null = the signed-in owner's own report.
+
+export type PerformanceReportResult = { report: PerformanceReport } | { error: CommissionReportError };
+
+const num = (v: unknown) => (v == null || v === '' ? 0 : Number(v));
+const numOrNull = (v: unknown) => (v == null || v === '' ? null : Number(v));
+
+export async function fetchPerformanceReport(
+  password: string | null,
+  ask: { day?: string | null; month?: string | null },
+): Promise<PerformanceReportResult> {
+  const raw = check(
+    await supabase.rpc('get_performance_report', {
+      p_password: password,
+      p_day: ask.month ? null : ask.day ?? null,
+      p_month: ask.month ? `${ask.month.slice(0, 7)}-01` : null,
+    }),
+  ) as (Partial<PerformanceReport> & { error?: CommissionReportError }) | null;
+  if (!raw) throw new Error('The report came back empty.');
+  if (raw.error) return { error: raw.error };
+  const d = raw.day as PerfDay | null | undefined;
+  const m = raw.month as PerfMonth | null | undefined;
+  return {
+    report: {
+      title: raw.title || 'Daily performance',
+      generated_at: raw.generated_at ?? new Date().toISOString(),
+      months: arr<string>(raw.months).map((x) => String(x).slice(0, 10)),
+      day: d
+        ? {
+            day: String(d.day).slice(0, 10),
+            numbers: {
+              calls: num(d.numbers?.calls), talk_seconds: num(d.numbers?.talk_seconds), conversations: num(d.numbers?.conversations),
+              follow_ups: num(d.numbers?.follow_ups), no_contact: num(d.numbers?.no_contact), not_interested: num(d.numbers?.not_interested),
+              leads_touched: num(d.numbers?.leads_touched), first_call_at: d.numbers?.first_call_at ?? null, last_activity_at: d.numbers?.last_activity_at ?? null,
+            },
+            hours: arr<{ hour: number; calls: number }>(d.hours).map((h) => ({ hour: num(h.hour), calls: num(h.calls) })),
+            outcomes: arr<{ label: string; count: number }>(d.outcomes).map((o) => ({ label: o.label, count: num(o.count) })),
+            opportunities: arr<PerfDay['opportunities'][number]>(d.opportunities).map((o) => ({ ...o, probability: numOrNull(o.probability), potential_commission_eur: numOrNull(o.potential_commission_eur) })),
+            sales: arr<PerfDay['sales'][number]>(d.sales).map((s) => ({ ...s, qty: Math.max(1, num(s.qty)), commission_eur: num(s.commission_eur) })),
+            goals: d.goals ?? null,
+            work: arr<PerfDay['work'][number]>(d.work).map((w) => ({ ...w, minutes: numOrNull(w.minutes) })),
+            summary: d.summary ?? null,
+          }
+        : null,
+      month: m
+        ? {
+            month: String(m.month).slice(0, 10),
+            days: arr<PerfMonthDay>(m.days).map((x) => ({
+              day: String(x.day).slice(0, 10), calls: num(x.calls), talk_seconds: num(x.talk_seconds), conversations: num(x.conversations),
+              follow_ups: num(x.follow_ups), opportunities: num(x.opportunities), sales: num(x.sales), commission_eur: num(x.commission_eur),
+              work_items: num(x.work_items), work_minutes: num(x.work_minutes), has_summary: !!x.has_summary,
+            })),
+            totals: Object.fromEntries(
+              ['working_days', 'calls', 'talk_seconds', 'conversations', 'follow_ups', 'opportunities', 'sales', 'commission_eur', 'work_items', 'work_minutes'].map((k) => [k, num((m.totals as Record<string, unknown> | undefined)?.[k])]),
+            ) as PerfMonth['totals'],
+            averages: Object.fromEntries(
+              ['calls_per_day', 'talk_minutes_per_day', 'conversations_per_day', 'follow_ups_per_day', 'conversation_rate_pct', 'sales_per_week'].map((k) => [k, numOrNull((m.averages as Record<string, unknown> | undefined)?.[k])]),
+            ) as PerfMonth['averages'],
+            best_day: m.best_day ? { day: String(m.best_day.day).slice(0, 10), calls: num(m.best_day.calls) } : null,
+          }
+        : null,
+    },
+  };
 }

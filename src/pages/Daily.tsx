@@ -251,6 +251,9 @@ export function DailyPage() {
             <button type="button" className="btn btn-small" onClick={() => void printWeek()} disabled={weekBusy}>
               {weekBusy ? 'Loading week…' : 'Week report'}
             </button>
+            <Link className="btn btn-small" to={`/performance/${day}`} title="What your manager sees, and the link to share">
+              Manager view
+            </Link>
           </div>
         </div>
 

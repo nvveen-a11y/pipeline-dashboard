@@ -5,7 +5,9 @@ import { configError } from './data/supabase';
 import { FiltersProvider } from './lib/filters';
 import { SessionProvider, useSession } from './lib/session';
 import { EarnedPage } from './pages/Earned';
-import { CommissionsOwnerPage, CommissionsPublic } from './pages/Commissions';
+import { CommissionsOwnerPage } from './pages/Commissions';
+import { PublicReports } from './pages/PublicReports';
+import { PerformanceOwnerPage } from './pages/Performance';
 import { CalendarPage } from './pages/Calendar';
 import { BriefingPage } from './pages/Briefing';
 import { CloseDayPage } from './pages/CloseDay';
@@ -40,7 +42,7 @@ function Shell() {
   }
   // The commissions report is public (password-protected in the database) and shows
   // nothing else of the dashboard to someone who is not signed in.
-  if (!session) return pathname === '/commissions' ? <CommissionsPublic /> : <SignInPage />;
+  if (!session) return pathname === '/commissions' || pathname.startsWith('/performance') ? <PublicReports /> : <SignInPage />;
   return (
     // Keyed on the user so filters and caches reset when someone else signs in.
     <LiveProvider>
@@ -67,6 +69,9 @@ function Shell() {
           <Route path="/insights" element={<InsightsPage />} />
           <Route path="/earned" element={<EarnedPage />} />
           <Route path="/commissions" element={<CommissionsOwnerPage />} />
+          <Route path="/performance" element={<PerformanceOwnerPage />} />
+          <Route path="/performance/:day" element={<PerformanceOwnerPage />} />
+          <Route path="/performance/month/:ym" element={<PerformanceOwnerPage />} />
           <Route path="/settings" element={<SettingsPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

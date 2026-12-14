@@ -17,8 +17,9 @@ import { fmtInt, fmtMonth as fmtMonthRaw, fmtPhone, telHref } from '../lib/forma
 import { useRefreshAll } from '../lib/useRefreshAll';
 
 /** Password lives in memory and sessionStorage only (gone when the tab closes). */
-const PW_KEY = 'commissions.pw';
-const ss = {
+export const PW_KEY = 'commissions.pw';
+/** The share password for this tab: the same for Commissions and Daily performance. */
+export const ss = {
   get: () => {
     try {
       return sessionStorage.getItem(PW_KEY);
@@ -52,7 +53,7 @@ const CompassIcon = () => (
   </svg>
 );
 
-function TourLink({ className = '' }: { className?: string }) {
+export function TourLink({ className = '' }: { className?: string }) {
   return (
     <a className={`pbtn pbtn-ghost cm-tour-btn ${className}`} href={TOUR_URL}>
       <CompassIcon />
@@ -61,7 +62,7 @@ function TourLink({ className = '' }: { className?: string }) {
   );
 }
 
-const ERROR_TEXT: Record<CommissionReportError, string> = {
+export const ERROR_TEXT: Record<CommissionReportError, string> = {
   wrong_password: "That password isn't right.",
   locked: 'Too many attempts. Try again in 15 minutes.',
   password_required: 'Enter the password to open this page.',
@@ -81,7 +82,7 @@ const sortItems = (items: CommissionItem[]) =>
   [...items].sort((a, b) => (a.date ?? '9999').localeCompare(b.date ?? '9999') || a.customer.localeCompare(b.customer));
 
 /** Keeps search engines away while the commissions route is open. */
-function useNoIndex() {
+export function useNoIndex() {
   useEffect(() => {
     const m = document.createElement('meta');
     m.name = 'robots';
@@ -205,7 +206,7 @@ function SalesTable({ items, owner }: { items: CommissionItem[]; owner?: OwnerTo
   );
 }
 
-function Report({ report, owner, onLock }: { report: CommissionReport; owner?: OwnerTools; onLock?: () => void }) {
+export function Report({ report, owner, onLock }: { report: CommissionReport; owner?: OwnerTools; onLock?: () => void }) {
   const [params, setParams] = useSearchParams();
   const months = report.months; // newest first
   const view = params.get('view') === 'all' ? 'all' : 'month';
@@ -356,82 +357,7 @@ function Report({ report, owner, onLock }: { report: CommissionReport; owner?: O
   );
 }
 
-// ---- Public page (signed out) -------------------------------------------------------------
-
-export function CommissionsPublic() {
-  useNoIndex();
-  const [password, setPassword] = useState<string | null>(() => ss.get());
-  const [report, setReport] = useState<CommissionReport | null>(null);
-  const [title, setTitle] = useState('Commissions');
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-
-  const open = useCallback(async (pw: string) => {
-    setBusy(true);
-    setError(null);
-    try {
-      const r = await fetchCommissionReport(pw);
-      if ('error' in r) {
-        setError(ERROR_TEXT[r.error]);
-        ss.clear();
-        setPassword(null);
-        setReport(null);
-      } else {
-        ss.set(pw);
-        setPassword(pw);
-        setReport(r.report);
-        setTitle(r.report.title);
-      }
-    } catch (e) {
-      setError(errorMessage(e));
-    } finally {
-      setBusy(false);
-    }
-  }, []);
-
-  // Reopen with the password kept for this tab.
-  const tried = useRef(false);
-  useEffect(() => {
-    if (tried.current) return;
-    tried.current = true;
-    if (password) void open(password);
-  }, [password, open]);
-
-  const lock = () => {
-    ss.clear();
-    setPassword(null);
-    setReport(null);
-  };
-
-  if (report) {
-    return (
-      <div className="cm-page">
-        <main id="main" className="cm-wrap" tabIndex={-1}>
-          <Report report={report} onLock={lock} />
-        </main>
-      </div>
-    );
-  }
-  return (
-    <div className="cm-page cm-gate-page">
-      <main id="main" className="cm-gate">
-        {busy && password ? (
-          <Loading lines={3} label="Opening the report" />
-        ) : (
-          <>
-            <PasswordForm title={title} busy={busy} error={error} onSubmit={open} />
-            <div className="cm-gate-tour">
-              <p>See how the platform behind these numbers works.</p>
-              <TourLink />
-            </div>
-          </>
-        )}
-      </main>
-    </div>
-  );
-}
-
-function PasswordForm({ title, busy, error, onSubmit }: { title: string; busy: boolean; error: string | null; onSubmit: (pw: string) => void }) {
+export function PasswordForm({ title, busy, error, onSubmit }: { title: string; busy: boolean; error: string | null; onSubmit: (pw: string) => void }) {
   const [value, setValue] = useState('');
   const [show, setShow] = useState(false);
   const input = useRef<HTMLInputElement>(null);
@@ -634,7 +560,9 @@ function SharePanel({ title }: { title: string }) {
       <h2 id="cm-share-title" className="serif">
         Share with your manager
       </h2>
-      <p className="cm-share-note">Send the password separately from the link.</p>
+      <p className="cm-share-note">
+        Send the password separately from the link. The same password opens your <a href="#/performance">Daily performance</a>, and your manager can switch between both pages.
+      </p>
       <div className="cm-share-grid">
         <div className="cm-share-block">
           <span className="cm-label">Share link</span>
