@@ -1,10 +1,12 @@
 import { Fragment, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Bar, BarChart, CartesianGrid, ComposedChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { errorMessage, fetchCommissionShare, fetchEmailsPerMonth, fetchEmailsSentOn, fetchPerformanceReport } from '../data/api';
+import { errorMessage, fetchCommissionShare, fetchDraftDays, fetchEmailsPerMonth, fetchEmailsSentOn, fetchPerformanceReport, fetchWorkHours } from '../data/api';
+import { CloseDayCard, DraftDot, useCloseDay } from '../components/CloseDayCard';
+import { fmtQuarter, HoursCell, HoursSummary, HoursTile } from '../components/Hours';
 import { useAsync } from '../lib/useAsync';
 import { ManagerTabs } from '../components/ManagerTabs';
-import type { CommissionReportError, CommissionShareState, PerfDay, PerfMonth, PerfMonthDay, PerformanceReport } from '../data/types';
+import type { CommissionReportError, CommissionShareState, PerfDay, PerfMonth, PerfMonthDay, PerformanceReport, WorkHours, WorkHoursDay } from '../data/types';
 import { OPP_STAGE_LABEL, WORK_CATEGORIES } from '../data/types';
 import { Empty, Loading, Progress } from '../components/ui';
 import { fmtDate, fmtDayShort, fmtDec, fmtEur, fmtInt, fmtLongDate, fmtMonth, fmtTime } from '../lib/format';
@@ -93,6 +95,7 @@ export function PerformanceView({
   const [report, setReport] = useState<PerformanceReport | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [denied, setDenied] = useState<CommissionReportError | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
   useLightPrint();
   // Emails sent: per month for everyone (get_shared_todos), per day only for the signed-in owner.
   // Only once the report opened, so a wrong password is never tried twice (lockout counts).
@@ -138,10 +141,24 @@ export function PerformanceView({
       alive = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [password, ym, day, today]);
+  }, [password, ym, day, today, reloadKey]);
 
   const shownDay = day ?? today;
   const shownYm = ym ?? monthKey(shownDay);
+
+  // Hours worked (Update 23): same range as the page, only once the report opened.
+  const range = ym ? { from: `${ym}-01`, to: lastDayOf(ym, today) } : { from: reportDay ?? shownDay, to: reportDay ?? shownDay };
+  const hoursQ = useAsync(
+    () => (opened ? fetchWorkHours(password, range.from, range.to).then((r) => ('hours' in r ? r.hours : null)).catch(() => null) : Promise.resolve(undefined)),
+    [password, opened, range.from, range.to, reloadKey],
+  );
+  const hours: WorkHours | null | undefined = hoursQ.data;
+  // Owner only: the Close-the-day card and the drafts-waiting dots.
+  const cd = useCloseDay(shownDay, owner && !ym);
+  const draftDays = useAsync(
+    () => (owner && ym ? fetchDraftDays(`${ym}-01`, lastDayOf(ym, today)).catch(() => null) : Promise.resolve(null)),
+    [owner, ym, today, reloadKey],
+  );
   const months = report?.months ?? [];
   const label = ym ? monthLabel(ym) : fmtLongDate(shownDay);
   const title = report?.title ?? '';
@@ -225,6 +242,7 @@ export function PerformanceView({
       </div>
 
       {owner && <OwnerShare />}
+      {owner && !ym && <CloseDayCard key={`cd-${shownDay}`} day={shownDay} data={cd} onChanged={() => setReloadKey((k) => k + 1)} />}
 
       {error ? (
         <div className="error-box" role="alert">
@@ -233,9 +251,15 @@ export function PerformanceView({
       ) : !report ? (
         <Loading lines={10} label={`Loading ${label}`} />
       ) : ym && report.month ? (
-        <MonthView m={report.month} emails={monthMails.data?.get(report.month.month.slice(0, 10)) ?? (monthMails.data ? 0 : null)} onOpenDay={(d) => go(`/performance/${d}`)} />
+        <MonthView
+          m={report.month}
+          emails={monthMails.data?.get(report.month.month.slice(0, 10)) ?? (monthMails.data ? 0 : null)}
+          hours={hours ?? null}
+          drafts={draftDays.data ?? null}
+          onOpenDay={(d) => go(`/performance/${d}`)}
+        />
       ) : report.day ? (
-        <DayView d={report.day} emails={dayMails.data ?? null} />
+        <DayView d={report.day} emails={dayMails.data ?? null} worked={hours ? hours.days.find((x) => x.day === report.day!.day) ?? null : null} hoursLoading={hours === undefined} />
       ) : (
         <Empty>Nothing to show.</Empty>
       )}
@@ -291,7 +315,7 @@ function OwnerShare() {
 
 // ---- Day ---------------------------------------------------------------------------------------
 
-function DayView({ d, emails }: { d: PerfDay; emails: number | null }) {
+function DayView({ d, emails, worked, hoursLoading }: { d: PerfDay; emails: number | null; worked: WorkHoursDay | null; hoursLoading: boolean }) {
   const ch = useChartColors();
   const n = d.numbers;
   const g = d.goals;
@@ -335,6 +359,7 @@ function DayView({ d, emails }: { d: PerfDay; emails: number | null }) {
               </div>
             );
           })}
+          <HoursTile d={worked} loading={hoursLoading} />
         </div>
         <p className="dp-subline">
           First call <strong className="num">{n.first_call_at ? fmtTime(n.first_call_at) : '–'}</strong> · last activity{' '}
@@ -493,7 +518,20 @@ function sumDays(days: PerfMonthDay[]) {
   );
 }
 
-function MonthView({ m, emails, onOpenDay }: { m: PerfMonth; emails: number | null; onOpenDay: (day: string) => void }) {
+function MonthView({
+  m,
+  emails,
+  hours,
+  drafts,
+  onOpenDay,
+}: {
+  m: PerfMonth;
+  emails: number | null;
+  hours: WorkHours | null;
+  drafts: Map<string, number> | null;
+  onOpenDay: (day: string) => void;
+}) {
+  const hoursBy = useMemo(() => new Map((hours?.days ?? []).map((h) => [h.day, h])), [hours]);
   const ch = useChartColors();
   const a = m.averages;
   const t = m.totals;
@@ -525,6 +563,7 @@ function MonthView({ m, emails, onOpenDay }: { m: PerfMonth; emails: number | nu
             <div className="kpi-value num">{c.value}</div>
           </div>
         ))}
+        {hours && <HoursSummary h={hours} />}
       </section>
       <section className="card pf-card" aria-label="Totals">
         <dl className="pf-totals">
@@ -593,6 +632,7 @@ function MonthView({ m, emails, onOpenDay }: { m: PerfMonth; emails: number | nu
                 <th scope="col" className="num">Sales</th>
                 <th scope="col" className="num">Commission</th>
                 <th scope="col">Other work</th>
+                <th scope="col">Hours</th>
                 <th scope="col">
                   <span aria-hidden="true">✓</span>
                   <span className="sr-only">Conclusion</span>
@@ -613,7 +653,10 @@ function MonthView({ m, emails, onOpenDay }: { m: PerfMonth; emails: number | nu
                         onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), onOpenDay(x.day))}
                         aria-label={`Open ${fmtDate(x.day)}`}
                       >
-                        <td>{fmtDate(x.day)}</td>
+                        <td>
+                          {fmtDate(x.day)}
+                          {drafts?.has(x.day) && <DraftDot />}
+                        </td>
                         <td className="num">{fmtInt(x.calls)}</td>
                         <td className="num">{fmtInt(x.conversations)}</td>
                         <td className="num">{fmtInt(x.follow_ups)}</td>
@@ -621,6 +664,9 @@ function MonthView({ m, emails, onOpenDay }: { m: PerfMonth; emails: number | nu
                         <td className="num">{fmtInt(x.sales)}</td>
                         <td className="num">{fmtEur(x.commission_eur)}</td>
                         <td>{x.work_items ? `${fmtInt(x.work_items)} · ${fmtMinutes(x.work_minutes)}` : '–'}</td>
+                        <td>
+                          <HoursCell d={hoursBy.get(x.day)} />
+                        </td>
                         <td className="pf-check">{x.has_summary ? '✓' : ''}</td>
                       </tr>
                     ))}
@@ -633,6 +679,7 @@ function MonthView({ m, emails, onOpenDay }: { m: PerfMonth; emails: number | nu
                       <td className="num">{fmtInt(s.sales)}</td>
                       <td className="num">{fmtEur(s.commission_eur)}</td>
                       <td>{s.work_items ? `${fmtInt(s.work_items)} · ${fmtMinutes(s.work_minutes)}` : '–'}</td>
+                      <td className="num">{fmtWeekHours(w.days, hoursBy)}</td>
                       <td />
                     </tr>
                   </Fragment>
@@ -644,6 +691,12 @@ function MonthView({ m, emails, onOpenDay }: { m: PerfMonth; emails: number | nu
       </section>
     </div>
   );
+}
+
+function fmtWeekHours(days: PerfMonthDay[], by: Map<string, WorkHoursDay>): string {
+  const list = days.map((x) => by.get(x.day)).filter((h): h is WorkHoursDay => !!h);
+  if (!list.length) return '–';
+  return fmtQuarter(list.reduce((t, h) => t + h.hours, 0));
 }
 
 /** Signed-in owner: the same view without a password, plus the share line. */

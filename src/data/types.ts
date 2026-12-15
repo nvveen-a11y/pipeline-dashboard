@@ -961,6 +961,11 @@ export interface MailItem {
   last_outcome_text: string | null;
   /** Up to 3 recent call notes. */
   recent_notes: { at: string; outcome: string | null; note: string }[];
+  /** Update 23: names for the Athena / Claude prompts (may be empty). */
+  first_name?: string | null;
+  business_name?: string | null;
+  website?: string | null;
+  locality?: string | null;
 }
 
 export interface MailQueue {
@@ -1108,3 +1113,49 @@ export const TODO_CATEGORIES: { name: string; color: string }[] = [
 ];
 export const todoColor = (c: string | null | undefined) =>
   TODO_CATEGORIES.find((x) => x.name.toLowerCase() === (c ?? '').toLowerCase())?.color ?? '#7d8590';
+
+// ---- Close the day, hours worked (Update 23) ----------------------------------------------
+
+/** A work_log row with its review fields, as the Close-the-day card reads it. */
+export interface WorkLine {
+  id: string;
+  day: string;
+  title: string;
+  details: string | null;
+  category: WorkCategory;
+  minutes: number | null;
+  sort: number;
+  created_at: string;
+  status: 'draft' | 'approved';
+  source: 'manual' | 'ai';
+  /** 'AI estimate', or null when the minutes are Nathan's own number. */
+  minutes_basis: string | null;
+}
+
+/** The work_days fields the Close-the-day card edits. */
+export interface WorkDayDraft {
+  summary: string | null;
+  summary_draft: string | null;
+  draft_at: string | null;
+  notes: string | null;
+}
+
+export type WorkHoursBasis = 'standard day (8 h)' | 'first to last activity, minus 30 min break' | 'weekend: first to last activity';
+
+export interface WorkHoursDay {
+  day: string;
+  first_at: string;
+  last_at: string;
+  span_h: number;
+  hours: number;
+  extra_h: number;
+  basis: WorkHoursBasis | string;
+  weekend: boolean;
+}
+
+export interface WorkHours {
+  days: WorkHoursDay[];
+  total_hours: number;
+  extra_hours: number;
+  days_worked: number;
+}

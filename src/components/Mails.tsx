@@ -8,6 +8,7 @@ import { fmtNoteDate, mailContextLabel, mailCopyText, mailKind, useMails } from 
 import { useToast } from '../lib/toast';
 import { PhoneLink } from './Contact';
 import { LeadDrawerByKey } from './LeadDrawerByKey';
+import { MailPrompts } from './MailPrompts';
 
 export function ContextChip({ context }: { context: string | null }) {
   const label = mailContextLabel(context);
@@ -130,6 +131,7 @@ function Notes({ m }: { m: MailItem }) {
 /** One card per lead on the Mails to send page. */
 export function MailCard({ m, onOpenLead }: { m: MailItem; onOpenLead: (key: string, name: string) => void }) {
   const [editing, setEditing] = useState(false);
+  const [prompts, setPrompts] = useState(false);
   const hs = hubspotUrl(m.hubspot_record_id);
   return (
     <li className="card mail-card">
@@ -151,7 +153,18 @@ export function MailCard({ m, onOpenLead }: { m: MailItem; onOpenLead: (key: str
         {m.next_follow_up_at && <span className="mail-next">Next follow-up {fmtDateTime(m.next_follow_up_at)}</span>}
       </div>
       <Notes m={m} />
-      <MailButtons m={m} onEditEmail={() => setEditing(true)} />
+      {prompts && <MailPrompts m={m} />}
+      <div className="mail-actions-row">
+        <button
+          type="button"
+          className={`btn btn-small mp-toggle ${prompts ? 'on' : ''}`}
+          aria-expanded={prompts}
+          onClick={() => setPrompts((v) => !v)}
+        >
+          ✨ Prompts
+        </button>
+        <MailButtons m={m} onEditEmail={() => setEditing(true)} />
+      </div>
     </li>
   );
 }

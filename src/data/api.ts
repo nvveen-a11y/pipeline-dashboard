@@ -33,6 +33,7 @@ import type { DailyPerformance, WorkDay, WorkItem, WorkItemInput } from './types
 import type { FollowUpGap } from './types';
 import type { PerfDay, PerfMonth, PerfMonthDay, PerformanceReport } from './types';
 import type { MailItem, MailQueue } from './types';
+import type { WorkCategory, WorkDayDraft, WorkHours, WorkHoursDay, WorkLine } from './types';
 import type { FollowUpType, LeadPick, UpcomingItem } from './types';
 import type { MyProfile } from './types';
 import type { LeadMails } from './types';
@@ -1398,6 +1399,100 @@ export async function reorderWorkItems(items: { id: string; sort: number }[]): P
 /** Upserts the day's conclusion; owner is left to its default. */
 export async function saveWorkDaySummary(day: string, summary: string): Promise<void> {
   check(await supabase.from('work_days').upsert({ day, summary, updated_at: new Date().toISOString() }, { onConflict: 'owner,day' }));
+}
+
+// ---- Close the day (Update 23) ---------------------------------------------------------
+//
+// Drafts come from the 18:00 Claude run. Only approved lines reach the manager
+// (get_performance_report and get_extra_work filter on that in the database).
+
+const WORK_LINE_COLS = 'id, day, title, details, category, minutes, sort, created_at, status, source, minutes_basis';
+
+/** All work_log lines of a day, drafts included, in their list order. */
+export async function fetchWorkLines(day: string): Promise<WorkLine[]> {
+  const rows = check(await supabase.from('work_log').select(WORK_LINE_COLS).eq('day', day).order('sort').order('created_at')) as WorkLine[] | null;
+  return (rows ?? []).map((r) => ({ ...r, minutes: r.minutes == null ? null : Number(r.minutes) }));
+}
+
+/** Days in a range that still have draft lines or a draft summary waiting. */
+export async function fetchDraftDays(from: string, to: string): Promise<Map<string, number>> {
+  const [lines, days] = await Promise.all([
+    supabase.from('work_log').select('day').eq('status', 'draft').gte('day', from).lte('day', to).then(check),
+    supabase.from('work_days').select('day').not('summary_draft', 'is', null).gte('day', from).lte('day', to).then(check),
+  ]);
+  const out = new Map<string, number>();
+  for (const r of (lines ?? []) as { day: string }[]) out.set(r.day, (out.get(r.day) ?? 0) + 1);
+  for (const r of (days ?? []) as { day: string }[]) if (!out.has(r.day)) out.set(r.day, 0);
+  return out;
+}
+
+export async function fetchWorkDayDraft(day: string): Promise<WorkDayDraft> {
+  const row = check(await supabase.from('work_days').select('summary, summary_draft, draft_at, notes').eq('day', day).maybeSingle()) as WorkDayDraft | null;
+  return row ?? { summary: null, summary_draft: null, draft_at: null, notes: null };
+}
+
+/** Upserts one field of the day (notes or summary_draft); owner is left to its default. */
+export async function saveWorkDayField(day: string, field: 'notes' | 'summary_draft', value: string): Promise<void> {
+  check(await supabase.from('work_days').upsert({ day, [field]: value, updated_at: new Date().toISOString() }, { onConflict: 'owner,day' }));
+}
+
+export type WorkLineInput = Partial<Pick<WorkLine, 'title' | 'details' | 'category' | 'minutes' | 'minutes_basis'>>;
+
+export async function updateWorkLine(id: string, input: WorkLineInput): Promise<void> {
+  check(await supabase.from('work_log').update({ ...input, updated_at: new Date().toISOString() }).eq('id', id));
+}
+
+/** A manual line: approved straight away. */
+export async function addManualWorkLine(day: string, input: { title: string; category: WorkCategory; minutes: number | null; details?: string | null }, sort: number): Promise<WorkLine> {
+  return check(
+    await supabase
+      .from('work_log')
+      .insert({ day, ...input, sort, status: 'approved', source: 'manual', minutes_basis: null })
+      .select(WORK_LINE_COLS)
+      .single(),
+  ) as WorkLine;
+}
+
+/** Turns the day's drafts into approved lines; the draft summary becomes the summary if there is none. */
+export async function approveWorkDay(day: string): Promise<{ ok: boolean; approved: number }> {
+  const r = check(await supabase.rpc('approve_work_day', { p_day: day })) as { ok?: boolean; approved?: number } | null;
+  return { ok: !!r?.ok, approved: Number(r?.approved ?? 0) };
+}
+
+// ---- Hours worked (Update 23) ------------------------------------------------------------
+
+export type WorkHoursResult = { hours: WorkHours } | { error: CommissionReportError };
+
+/** First to last activity per day. password null = the signed-in owner. */
+export async function fetchWorkHours(password: string | null, from: string, to: string): Promise<WorkHoursResult> {
+  const raw = check(await supabase.rpc('get_work_hours', { p_password: password, p_from: from, p_to: to })) as
+    | (Partial<WorkHours> & { error?: CommissionReportError })
+    | null;
+  if (!raw) throw new Error('Hours came back empty.');
+  if (raw.error) return { error: raw.error };
+  const n = (v: unknown) => (v == null || v === '' ? 0 : Number(v));
+  return {
+    hours: {
+      days: arr<WorkHoursDay>(raw.days).map((d) => ({
+        ...d,
+        day: String(d.day).slice(0, 10),
+        span_h: n(d.span_h),
+        hours: n(d.hours),
+        extra_h: n(d.extra_h),
+        weekend: !!d.weekend,
+      })),
+      total_hours: n(raw.total_hours),
+      extra_hours: n(raw.extra_hours),
+      days_worked: n(raw.days_worked),
+    },
+  };
+}
+
+// ---- Mail prompts (Update 23) ----------------------------------------------------------
+
+/** Saves first and business name on the open mail(s) of this lead. Empty values keep what is there. */
+export async function setMailNames(leadName: string, firstName: string, businessName: string): Promise<number> {
+  return Number(check(await supabase.rpc('set_mail_names', { p_lead_name: leadName, p_first_name: firstName, p_business_name: businessName })) ?? 0);
 }
 
 // ---- Needs follow-up (Update 15) ------------------------------------------------------

@@ -8,7 +8,9 @@ import {
   fetchCalledLeadKeys,
   fetchEmailsSentOn,
   fetchDailyPerformance,
+  fetchDraftDays,
   fetchWorkDays,
+  fetchWorkHours,
   reorderWorkItems,
   restoreWorkItem,
   saveWorkDaySummary,
@@ -26,6 +28,9 @@ import { useToast } from '../lib/toast';
 import { addDays, amsDate, startOfWeek } from '../lib/time';
 import { useAsync } from '../lib/useAsync';
 import { useGaps } from '../lib/gaps';
+import { CloseDayCard, DraftDot, useCloseDay } from '../components/CloseDayCard';
+import { HoursTile } from '../components/Hours';
+import type { WorkHoursDay } from '../data/types';
 
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -147,6 +152,16 @@ export function DailyPage() {
   const [weekBusy, setWeekBusy] = useState(false);
   const { show } = useToast();
   const p = q.data && q.data.day === day ? q.data : undefined;
+  // Close the day (Update 23): drafts live in the card, not in the work log below.
+  const cd = useCloseDay(day);
+  const draftIds = useMemo(() => new Set((cd.lines.data ?? []).filter((w) => w.status === 'draft').map((w) => w.id)), [cd.lines.data]);
+  const pView = useMemo(() => (p && draftIds.size ? { ...p, work: p.work.filter((w) => !draftIds.has(w.id)) } : p), [p, draftIds]);
+  const draftDays = useAsync(() => fetchDraftDays(addDays(today, -59), today).catch(() => new Map<string, number>()), [today, daysKey], { live: true });
+  const hoursQ = useAsync(
+    () => fetchWorkHours(null, day, day).then((r) => ('hours' in r ? r.hours.days.find((x) => x.day === day) ?? null : null)),
+    [day, daysKey],
+    { live: day === today },
+  );
 
   // Always print in the light theme, whatever is on screen (also for Ctrl+P).
   useEffect(() => {
@@ -273,21 +288,31 @@ export function DailyPage() {
 
         <div className="dp-layout">
           <div className="dp-main">
+            <CloseDayCard
+              key={`cd-${day}`}
+              day={day}
+              data={cd}
+              showApproved={false}
+              onChanged={() => {
+                setDaysKey((k) => k + 1);
+                q.reload();
+              }}
+            />
             {q.error && !p ? (
               <ErrorBox message={q.error} onRetry={q.reload} />
-            ) : !p ? (
+            ) : !p || !pView ? (
               <Loading lines={10} label="Loading daily performance" />
             ) : (
               <>
-                <Hero p={p} emails={emails.data ?? null} />
+                <Hero p={p} emails={emails.data ?? null} hours={hoursQ.data ?? null} hoursLoading={hoursQ.data === undefined && !hoursQ.error} />
                 <PhoneDay p={p} />
-                <WorkLog key={day} day={day} p={p} onChanged={() => setDaysKey((k) => k + 1)} />
+                <WorkLog key={day} day={day} p={pView} onChanged={() => setDaysKey((k) => k + 1)} />
                 <Conclusion key={`c-${day}`} day={day} initial={p.summary ?? ''} onSaved={() => setDaysKey((k) => k + 1)} onChange={setSummaryNow} />
               </>
             )}
           </div>
           <aside className="dp-side">
-            <PastDays rows={days.data} error={days.error} reload={days.reload} current={day} onOpen={go} />
+            <PastDays rows={days.data} error={days.error} reload={days.reload} current={day} onOpen={go} drafts={draftDays.data} />
           </aside>
         </div>
       </div>
@@ -313,7 +338,7 @@ function EmailsTile({ n }: { n: number | null }) {
   );
 }
 
-function Hero({ p, emails }: { p: DailyPerformance; emails: number | null }) {
+function Hero({ p, emails, hours, hoursLoading }: { p: DailyPerformance; emails: number | null; hours: WorkHoursDay | null; hoursLoading: boolean }) {
   const d = p.briefing.done;
   return (
     <section aria-label="The day in numbers">
@@ -332,6 +357,7 @@ function Hero({ p, emails }: { p: DailyPerformance; emails: number | null }) {
           );
         })}
         <EmailsTile n={emails} />
+        <HoursTile d={hours} loading={hoursLoading} />
       </div>
       <p className="dp-subline">
         First call <strong className="num">{p.first_call_at ? fmtTime(p.first_call_at) : '–'}</strong> · last activity{' '}
@@ -840,7 +866,21 @@ function Conclusion({ day, initial, onSaved, onChange }: { day: string; initial:
 
 // ---- Past days ---------------------------------------------------------------------------------
 
-function PastDays({ rows, error, reload, current, onOpen }: { rows: WorkDay[] | undefined; error: string | null; reload: () => void; current: string; onOpen: (d: string) => void }) {
+function PastDays({
+  rows,
+  error,
+  reload,
+  current,
+  onOpen,
+  drafts,
+}: {
+  rows: WorkDay[] | undefined;
+  error: string | null;
+  reload: () => void;
+  current: string;
+  onOpen: (d: string) => void;
+  drafts?: Map<string, number>;
+}) {
   return (
     <Card title="Past days" className="dp-past">
       {error && !rows ? (
@@ -854,7 +894,10 @@ function PastDays({ rows, error, reload, current, onOpen }: { rows: WorkDay[] | 
           {rows.map((r) => (
             <li key={r.day}>
               <button type="button" className={`dp-day ${r.day === current ? 'is-current' : ''}`} aria-current={r.day === current ? 'date' : undefined} onClick={() => onOpen(r.day)}>
-                <span className="dp-day-date">{fmtDate(r.day)}</span>
+                <span className="dp-day-date">
+                  {fmtDate(r.day)}
+                  {drafts?.has(r.day) && <DraftDot />}
+                </span>
                 <span className="dp-day-stats num">
                   <span title="Calls">{fmtInt(r.calls)} calls</span>
                   <span title="Sales (units)">{fmtInt(r.sales)} sales</span>
