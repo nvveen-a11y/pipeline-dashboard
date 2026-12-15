@@ -239,7 +239,7 @@ table.mt th{font-size:11px;color:#7A7A70;font-weight:800}
 
 <section class="slide" id="briefing" data-t="Briefing & goals">
   <div class="stage"><div class="modal">
-    <div class="serif" style="font-size:26px;font-weight:700">Good morning, Nathan</div>
+    <div class="serif" style="font-size:26px;font-weight:700">Good morning<span data-tour-name-comma></span></div>
     <div style="color:#6B6455;margin:2px 0 12px">Thursday 10 December</div>
     <div class="g4">
       <div><b>7</b><span>on today's agenda · 2 planned this morning</span></div>
@@ -316,7 +316,7 @@ table.mt th{font-size:11px;color:#7A7A70;font-weight:800}
 
 <section class="slide" id="commissions" data-t="Commissions">
   <div class="stage"><div class="ui" style="max-width:470px">
-    <div class="hd"><span class="grow serif" style="font-size:16px">Commissions · Nathan</span><span>‹ November 2026 ›</span></div>
+    <div class="hd"><span class="grow serif" style="font-size:16px">Commissions<span data-tour-name-dot></span></span><span>‹ November 2026 ›</span></div>
     <div class="bd">
       <div class="g4" style="grid-template-columns:repeat(3,minmax(0,1fr))"><div><b>€ 1.510</b><span>total</span></div><div><b style="color:#2A9D4E">€ 783</b><span>confirmed</span></div><div><b style="color:#8A9BAD;text-decoration:line-through">€ 727</b><span>cancelled</span></div></div>
       <div style="overflow-x:auto"><table class="mt"><tbody>
@@ -358,6 +358,15 @@ table.mt th{font-size:11px;color:#7A7A70;font-weight:800}
 </div>
 </div></main>
 
+<script>
+// The dashboard opens the tour as tour.html#name=<first name>; without one the tour stays neutral.
+(function () {
+  var m = /[#&]name=([^&]+)/.exec(location.hash);
+  var n = m ? decodeURIComponent(m[1]).slice(0, 40) : '';
+  document.querySelectorAll('[data-tour-name-comma]').forEach(function (el) { el.textContent = n ? ', ' + n : ''; });
+  document.querySelectorAll('[data-tour-name-dot]').forEach(function (el) { el.textContent = n ? ' · ' + n : ''; });
+})();
+</script>
 <script>
 {
   const track = document.getElementById('track');

@@ -6,8 +6,7 @@ import type { Briefing, DailyGoals } from '../data/types';
 import { OPP_STAGE_LABEL } from '../data/types';
 import { useBriefing } from '../lib/briefing';
 import { fmtEur, fmtInt, fmtLongDate, fmtTime, parseNumber, toInputNumber } from '../lib/format';
-import { firstName } from '../lib/profile';
-import { useSession } from '../lib/session';
+import { useAccount } from '../lib/account';
 import { amsDate, greetingFor } from '../lib/time';
 import { PriorityDot } from './Priority';
 import { ErrorBox, Loading } from './ui';
@@ -208,7 +207,7 @@ function Step2({ b, onDone, onSkip, onCleared }: { b: Briefing | undefined; onDo
 /** Morning pop-up: step 1 briefing, step 2 goals. Esc closes; Tab stays inside. */
 export function BriefingModal() {
   const { data, error, reload, modalStep, openModal, closeModal } = useBriefing();
-  const { session } = useSession();
+  const { firstName } = useAccount();
   const navigate = useNavigate();
   const panel = useRef<HTMLDivElement>(null);
   const [confirmation, setConfirmation] = useState(false);
@@ -256,7 +255,7 @@ export function BriefingModal() {
           <div>
             <p className="eyebrow">{fmtLongDate(amsDate())}</p>
             <h2 id="pmodal-title" className="serif">
-              {modalStep === 1 ? `${greetingFor()}${firstName(session?.user.email) ? `, ${firstName(session?.user.email)}` : ''}` : "Today's goals"}
+              {modalStep === 1 ? `${greetingFor()}${firstName ? `, ${firstName}` : ''}` : "Today's goals"}
             </h2>
           </div>
           <button type="button" className="pclose" onClick={closeModal} aria-label="Close">

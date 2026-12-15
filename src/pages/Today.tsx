@@ -52,6 +52,7 @@ import {
   startOfWeek,
 } from '../lib/time';
 import { useAsync } from '../lib/useAsync';
+import { TourNudge } from '../components/TourNudge';
 
 function reasonFor(item: CallNextItem): string {
   if (item.kind === 'next_step') {
@@ -402,6 +403,7 @@ export function TodayPage() {
       <h1 className="page-title">
         Today{period !== 'today' && <span className="muted"> · {periodLabel(period).toLowerCase()}</span>}
       </h1>
+      <TourNudge />
       <AttentionCard />
       <MailsHomeCard />
       <FollowUpCard />
@@ -469,7 +471,7 @@ export function TodayPage() {
           {loading ? (
             <Loading height={240} />
           ) : !calc?.hasAny ? (
-            <Empty>No calls logged yet: the browser scripts send them as you call.</Empty>
+            <Empty>No calls logged yet — they appear here as soon as you log your first call with the HubSpot card.</Empty>
           ) : (
             <>
               <p className="chart-caption">Dials and conversations, last 15 working days</p>

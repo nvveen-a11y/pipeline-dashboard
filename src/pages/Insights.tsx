@@ -87,7 +87,7 @@ export function InsightsPage() {
   }, [q.data]);
 
   const loading = q.loading && !q.data;
-  const noData = <Empty>No calls logged in this period: the browser scripts send them as you call.</Empty>;
+  const noData = <Empty>No calls logged in this period — they appear here as soon as you log a call with the HubSpot card.</Empty>;
 
   return (
     <div className="page">

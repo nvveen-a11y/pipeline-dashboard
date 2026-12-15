@@ -1002,3 +1002,11 @@ export interface LeadPick {
   last_outcome_text: string | null;
   brand: string | null;
 }
+
+// ---- Colleagues (Update 19) ---------------------------------------------------------------
+
+export interface MyProfile {
+  display_name: string | null;
+  must_change_password: boolean;
+  email: string | null;
+}

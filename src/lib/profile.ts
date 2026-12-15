@@ -1,4 +1,4 @@
-/** Name and manager email for the briefing and day report, kept in this browser. */
+/** Manager email for the day report, kept in this browser (the name comes from your profile). */
 const KEY = 'oe-pipeline.profile';
 
 export interface Profile {
@@ -24,18 +24,10 @@ export function setProfile(p: Profile): void {
   }
 }
 
-/** Full name from Settings, else a readable guess from the email ("nathan.vanveen@" → "Nathan Vanveen"). */
-export function displayName(email: string | null | undefined): string {
-  const p = getProfile();
-  if (p.name.trim()) return p.name.trim();
-  const local = (email ?? '').split('@')[0] ?? '';
-  const parts = local.split(/[._-]+/).filter(Boolean);
-  if (parts.length >= 2) return parts.map((x) => x[0].toUpperCase() + x.slice(1)).join(' ');
-  return local ? local[0].toUpperCase() + local.slice(1) : '';
-}
-
-export function firstName(email: string | null | undefined): string {
-  return displayName(email).split(' ')[0] ?? '';
+/** The static tour, greeting the person by their first name (the tour reads #name=…). */
+export function tourUrl(name?: string | null): string {
+  const first = (name ?? '').trim().split(/\s+/)[0] ?? '';
+  return `${import.meta.env.BASE_URL}tour.html${first ? `#name=${encodeURIComponent(first)}` : ''}`;
 }
 
 export function storageGet(key: string): string | null {

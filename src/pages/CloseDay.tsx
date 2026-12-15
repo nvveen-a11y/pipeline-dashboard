@@ -7,8 +7,8 @@ import type { Briefing, NeedsAttentionItem } from '../data/types';
 import { StatusMark, statusLabel } from '../components/BriefingParts';
 import { ErrorBox, Loading } from '../components/ui';
 import { fmtDateTime, fmtEur, fmtInt, fmtLongDate, fmtTalk, fmtTime } from '../lib/format';
-import { displayName, getProfile, storageGet, storageSet } from '../lib/profile';
-import { useSession } from '../lib/session';
+import { getProfile, storageGet, storageSet } from '../lib/profile';
+import { useAccount } from '../lib/account';
 import { amsDate } from '../lib/time';
 import { useAsync } from '../lib/useAsync';
 
@@ -104,8 +104,8 @@ export function CloseDayPage() {
   const day = dayParam && /^\d{4}-\d{2}-\d{2}$/.test(dayParam) && dayParam <= today ? dayParam : today;
   // Today's report keeps updating; earlier days are final.
   const q = useAsync(() => fetchBriefing(day), [day], { live: day === today });
-  const { session } = useSession();
-  const name = displayName(session?.user.email) || 'Account manager';
+  const { name: accountName } = useAccount();
+  const name = accountName || 'Account manager';
   const managerEmail = getProfile().managerEmail.trim();
   const commentKey = `day-report-comment:${day}`;
   const [comment, setComment] = useState(() => storageGet(commentKey) ?? '');

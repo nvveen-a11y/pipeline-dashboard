@@ -3,13 +3,15 @@ import { useEffect, useRef, useState } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { signOut } from '../data/api';
 import { useFilters } from '../lib/filters';
-import { useSession } from '../lib/session';
 import { PERIODS } from '../lib/time';
 import { NO_BRAND } from '../data/types';
 import { openAgendaCount, useBriefing } from '../lib/briefing';
 import { useLive } from '../lib/live';
 import { fmtTime } from '../lib/format';
 import { useMails } from '../lib/mails';
+import { useAccount } from '../lib/account';
+import { ChangePasswordDialog, NameDialog } from './Account';
+import { tourUrl } from '../lib/profile';
 
 const NAV = [
   { to: '/briefing', label: 'Briefing' },
@@ -25,8 +27,10 @@ const NAV = [
   { to: '/settings', label: 'Settings' },
 ];
 
-function UserMenu({ email }: { email: string }) {
+function UserMenu() {
   const [open, setOpen] = useState(false);
+  const [dialog, setDialog] = useState<'password' | 'name' | null>(null);
+  const { name, email, profile } = useAccount();
   const { openModal } = useBriefing();
   const navigate = useNavigate();
   const ref = useRef<HTMLDivElement>(null);
@@ -48,10 +52,24 @@ function UserMenu({ email }: { email: string }) {
   return (
     <div className="user-menu" ref={ref}>
       <button type="button" className="btn btn-on-dark btn-small user-btn" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-        <span className="header-email">{email}</span> <span aria-hidden="true">▾</span>
+        <span className="header-email">{name}</span> <span aria-hidden="true">▾</span>
+        <span className="sr-only"> (account menu)</span>
       </button>
+      {dialog === 'password' && <ChangePasswordDialog onClose={() => setDialog(null)} />}
+      {dialog === 'name' && <NameDialog onClose={() => setDialog(null)} />}
       {open && (
         <div className="menu user-menu-list" role="menu">
+          <div className="user-menu-who" role="presentation">
+            <strong>{profile?.display_name?.trim() || 'No name set'}</strong>
+            <span>{email}</span>
+          </div>
+          <button type="button" role="menuitem" onClick={go(() => setDialog('password'))}>
+            Change password
+          </button>
+          <button type="button" role="menuitem" onClick={go(() => setDialog('name'))}>
+            Your name
+          </button>
+          <div className="menu-sep" role="separator" />
           <button type="button" role="menuitem" onClick={go(() => openModal(1))}>
             Restart briefing
           </button>
@@ -61,7 +79,7 @@ function UserMenu({ email }: { email: string }) {
           <button type="button" role="menuitem" onClick={go(() => navigate('/settings'))}>
             Settings
           </button>
-          <button type="button" role="menuitem" onClick={go(() => window.location.assign(`${import.meta.env.BASE_URL}tour.html`))}>
+          <button type="button" role="menuitem" onClick={go(() => window.location.assign(tourUrl(profile?.display_name)))}>
             Tour
           </button>
           <button type="button" role="menuitem" onClick={go(() => void signOut())}>
@@ -75,7 +93,6 @@ function UserMenu({ email }: { email: string }) {
 
 export function Header() {
   const { brand, setBrand, brands, period, setPeriod } = useFilters();
-  const { session } = useSession();
   const { data: briefing } = useBriefing();
   const openItems = openAgendaCount(briefing);
   const mailCount = useMails().list.length;
@@ -118,7 +135,7 @@ export function Header() {
             <span className="sr-only"> (refresh now)</span>
           </button>
           <ThemeSwitcher />
-          <UserMenu email={session?.user.email ?? ''} />
+          <UserMenu />
         </div>
       </div>
       <div className="header-row header-filters">

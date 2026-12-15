@@ -20,6 +20,9 @@ import { AttentionProvider } from './lib/attention';
 import { GapsProvider } from './lib/gaps';
 import { MailsProvider } from './lib/mails';
 import { ScheduleProvider } from './lib/schedule';
+import { AccountProvider, useAccount } from './lib/account';
+import { PasswordGate } from './components/Account';
+import type { ReactNode } from 'react';
 import { MailsPage } from './pages/Mails';
 import { LeadDrawerByKey } from './components/LeadDrawerByKey';
 import { useState } from 'react';
@@ -48,8 +51,10 @@ function Shell() {
   if (!session) return pathname === '/commissions' || pathname.startsWith('/performance') ? <PublicReports /> : <SignInPage />;
   return (
     // Keyed on the user so filters and caches reset when someone else signs in.
+    <AccountProvider key={session.user.id} userId={session.user.id} email={session.user.email ?? ''}>
     <LiveProvider>
     <ToastProvider>
+    <AccountGate>
     <FiltersProvider key={session.user.id}>
       <BriefingProvider>
       <AttentionProvider>
@@ -91,9 +96,25 @@ function Shell() {
       </AttentionProvider>
       </BriefingProvider>
     </FiltersProvider>
+    </AccountGate>
     </ToastProvider>
     </LiveProvider>
+    </AccountProvider>
   );
+}
+
+/** Nothing of the dashboard until the person has their own password (first login or reset link). */
+function AccountGate({ children }: { children: ReactNode }) {
+  const { loaded, needsPassword } = useAccount();
+  if (!loaded) {
+    return (
+      <main className="page">
+        <Loading lines={4} label="Checking your account" />
+      </main>
+    );
+  }
+  if (needsPassword) return <PasswordGate />;
+  return <>{children}</>;
 }
 
 export default function App() {

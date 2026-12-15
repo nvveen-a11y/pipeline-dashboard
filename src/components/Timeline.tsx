@@ -99,7 +99,7 @@ export function Timeline({ leadKey, reloadKey = 0 }: { leadKey: string; reloadKe
   if (events.loading && !events.data) return <Loading lines={5} />;
   if (events.error) return <ErrorBox message={events.error} onRetry={events.reload} />;
   if (!events.data?.length) {
-    return <Empty>No activity logged for this lead yet: the browser scripts send calls as you make them.</Empty>;
+    return <Empty>No activity logged for this lead yet: calls appear here as soon as you log them with the HubSpot card.</Empty>;
   }
   return (
     <ol className="timeline">

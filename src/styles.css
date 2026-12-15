@@ -579,7 +579,7 @@ th.num .sort-btn { justify-content: flex-end; }
 .btn-danger-solid:hover:not(:disabled) { background: #8a1619; border-color: #8a1619; }
 .push-right { margin-left: auto; }
 .confirm-backdrop { position: fixed; inset: 0; z-index: 120; background: var(--overlay); display: grid; place-items: center; padding: 16px; }
-.confirm { width: min(460px, 100%); background: var(--surface); border-radius: 12px; padding: 22px 24px; box-shadow: 0 18px 50px rgba(0, 0, 0, 0.25); display: grid; gap: 12px; }
+.confirm { width: min(460px, 100%); background: var(--surface); color: var(--ink); border-radius: 12px; padding: 22px 24px; box-shadow: 0 18px 50px rgba(0, 0, 0, 0.25); display: grid; gap: 12px; }
 .confirm h2 { font-size: 17px; }
 .confirm-body { display: grid; gap: 8px; font-size: 14px; }
 .confirm-body p { margin: 0; }
@@ -894,3 +894,30 @@ button.imp-mark:focus-visible { box-shadow: 0 0 0 3px rgba(240, 68, 56, 0.35); o
   .sched-actions .btn { min-height: 40px; }
   .sched-actions .push-right { display: none; }
 }
+
+/* ---- Update 19: own login per colleague ---- */
+.pw-form { display: grid; gap: 12px; }
+.pw-rules { margin: -4px 0 0; text-align: left; }
+.pw-show { display: inline-flex; gap: 6px; align-items: center; font-size: 13px; color: var(--body); }
+.pw-actions { display: flex; gap: 8px; justify-content: flex-end; }
+.pw-gate .signin-card { width: min(460px, 100%); }
+.pw-gate h1 { font-size: 20px; line-height: 1.3; }
+.pw-lead, .signin-lead { margin: 0; font-size: 14px; color: var(--body); }
+.pw-gate .pw-actions .btn { flex: 1; }
+.signin-switch { margin: 0; text-align: center; font-size: 14px; }
+.signin-sent { display: grid; gap: 12px; font-size: 14px; }
+.signin-sent p { margin: 0; }
+.account-dialog { width: min(440px, 100%); color: var(--ink); text-align: left; font-weight: 400; }
+.user-menu-who { display: grid; gap: 2px; padding: 10px 14px 8px; font-size: 13px; color: var(--body); border-bottom: 1px solid var(--line); max-width: 280px; }
+.user-menu-who strong { color: var(--ink); font-size: 14px; }
+.user-menu-who span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.menu-sep { height: 1px; background: var(--line); margin: 4px 0; }
+.header-email { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: inline-block; vertical-align: bottom; }
+.save-ok { margin: 8px 0 0; color: var(--green-ink); font-size: 13px; font-weight: 600; }
+.error-text { margin: 8px 0 0; color: var(--red-ink); font-size: 13px; font-weight: 600; }
+.share-status { margin: 0 0 10px; font-size: 13px; color: var(--body); }
+.tour-nudge { display: flex; gap: 16px; align-items: center; justify-content: space-between; flex-wrap: wrap; border-color: var(--green); background: var(--tint-green); margin-bottom: 16px; }
+.tour-nudge h2 { font-size: 16px; margin: 0 0 4px; }
+.tour-nudge p { margin: 0; font-size: 14px; color: var(--ink); max-width: 640px; }
+.tour-nudge-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.dp-who { font-weight: 500; font-size: 0.8em; }

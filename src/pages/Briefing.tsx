@@ -15,8 +15,7 @@ import { PriorityDot } from '../components/Priority';
 import { ErrorBox, Loading } from '../components/ui';
 import { useBriefing } from '../lib/briefing';
 import { fmtDate, fmtDateTime, fmtEur, fmtInt, fmtLongDate, fmtTime } from '../lib/format';
-import { firstName } from '../lib/profile';
-import { useSession } from '../lib/session';
+import { useAccount } from '../lib/account';
 import { amsDate, amsHour, greetingFor, isWorkingDay } from '../lib/time';
 
 type Filter = 'all' | 'open' | 'done';
@@ -87,7 +86,7 @@ function AgendaRow({ a, onOpen }: { a: AgendaItem; onOpen: () => void }) {
 
 export function BriefingPage() {
   const { data: b, error, loading, reload, openModal } = useBriefing();
-  const { session } = useSession();
+  const { firstName } = useAccount();
   const [filter, setFilter] = useState<Filter>('all');
   const flagged = overdueFirst(useAttention().list);
   const [lead, setLead] = useState<{ key: string; name: string } | null>(null);
@@ -142,7 +141,7 @@ export function BriefingPage() {
           </div>
           <h1 className="serif pb-title">
             {greetingFor(now)}
-            {firstName(session?.user.email) ? `, ${firstName(session?.user.email)}` : ''}
+            {firstName ? `, ${firstName}` : ''}
           </h1>
           <FocusLine focus={g?.focus ?? null} onSaved={reload} />
         </header>

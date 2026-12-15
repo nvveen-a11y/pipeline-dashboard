@@ -406,7 +406,7 @@ export function PipelinePage() {
                 ? listInfo.empty
                 : stage
                   ? `No leads in ${STAGE_LABEL[stage].toLowerCase()} right now.`
-                  : 'No leads yet: the browser scripts add them when a batch is loaded, or when you rate a lead.'}
+                  : 'No leads yet — they appear here as soon as you log your first call with the HubSpot card, load a batch or rate a lead.'}
           </Empty>
         ) : (
           <>

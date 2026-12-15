@@ -19,8 +19,7 @@ import { WORK_CATEGORIES } from '../data/types';
 import { Card, Empty, ErrorBox, Loading, Progress } from '../components/ui';
 import { fmtDate, fmtEur, fmtInt, fmtLongDate, fmtTime } from '../lib/format';
 import { goalStatus } from '../lib/metrics';
-import { displayName } from '../lib/profile';
-import { useSession } from '../lib/session';
+import { useAccount } from '../lib/account';
 import { useChartColors } from '../lib/theme';
 import { useToast } from '../lib/toast';
 import { addDays, amsDate, startOfWeek } from '../lib/time';
@@ -141,8 +140,8 @@ export function DailyPage() {
   const q = useAsync(() => fetchDailyPerformance(day), [day], { live: day === today });
   const [daysKey, setDaysKey] = useState(0);
   const days = useAsync(() => fetchWorkDays(addDays(today, -59), today), [today, daysKey], { live: true });
-  const { session } = useSession();
-  const name = displayName(session?.user.email) || 'Account manager';
+  const { name: accountName } = useAccount();
+  const name = accountName || 'Account manager';
   const [printDays, setPrintDays] = useState<DailyPerformance[] | null>(null);
   const [weekBusy, setWeekBusy] = useState(false);
   const { show } = useToast();
@@ -222,11 +221,14 @@ export function DailyPage() {
     }
   };
 
+  const who = useAccount().name;
   return (
     <div className="page daily-page">
       <div className="dp-screen">
         <div className="page-head dp-head">
-          <h1 className="page-title">Daily performance</h1>
+          <h1 className="page-title">
+            Daily performance{who && <span className="muted dp-who"> · {who}</span>}
+          </h1>
           <div className="dp-switch" role="group" aria-label="Day">
             <button type="button" className="btn btn-small" onClick={() => go(addDays(day, -1))} aria-label="Previous day">
               ‹

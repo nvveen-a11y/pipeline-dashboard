@@ -3,6 +3,8 @@ import {
   createProduct,
   errorMessage,
   fetchBatches,
+  fetchCommissionShare,
+  setCommissionPassword,
   fetchGoals,
   fetchProducts,
   saveGoal,
@@ -11,7 +13,8 @@ import {
   updateProduct,
 } from '../data/api';
 import { GOAL_METRICS, GOAL_PERIODS } from '../data/types';
-import type { ProductRow } from '../data/types';
+import type { CommissionShareState, ProductRow } from '../data/types';
+import { useAccount } from '../lib/account';
 import { Card, Empty, ErrorBox, Loading } from '../components/ui';
 import { useFilters } from '../lib/filters';
 import { fmtDate, fmtInt, parseNumber, toInputNumber } from '../lib/format';
@@ -403,7 +406,7 @@ function Batches() {
       ) : batches.error ? (
         <ErrorBox message={batches.error} onRetry={batches.reload} />
       ) : !batches.data?.length ? (
-        <Empty>No batches yet: the browser scripts create one when you load a lead list.</Empty>
+        <Empty>No batches yet: one is created when you load a lead list in HubSpot.</Empty>
       ) : (
         <>
           <datalist id="brand-suggestions">
@@ -449,30 +452,124 @@ function Batches() {
 }
 
 function ProfileCard() {
-  const [p, setP] = useState(getProfile);
-  const [saved, setSaved] = useState(false);
-  const save = (e: FormEvent) => {
+  const { profile, email, setName } = useAccount();
+  const [name, setNameValue] = useState(profile?.display_name ?? '');
+  const [managerEmail, setManagerEmail] = useState(() => getProfile().managerEmail);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => setNameValue(profile?.display_name ?? ''), [profile?.display_name]);
+  const save = async (e: FormEvent) => {
     e.preventDefault();
-    setProfile({ name: p.name.trim(), managerEmail: p.managerEmail.trim() });
-    setSaved(true);
-    window.setTimeout(() => setSaved(false), 1500);
+    setBusy(true);
+    setMsg(null);
+    try {
+      setProfile({ name: '', managerEmail: managerEmail.trim() });
+      if ((profile?.display_name ?? '') !== name.trim()) {
+        const ok = await setName(name);
+        if (!ok) {
+          setMsg({ ok: false, text: 'Your profile is not set up yet. Ask the admin to add it.' });
+          return;
+        }
+      }
+      setMsg({ ok: true, text: 'Saved' });
+      window.setTimeout(() => setMsg(null), 1800);
+    } catch (err) {
+      setMsg({ ok: false, text: errorMessage(err) });
+    } finally {
+      setBusy(false);
+    }
   };
   return (
-    <Card title="Day report">
-      <p className="card-intro">Used in the morning briefing and the Close the day report. Kept in this browser.</p>
+    <Card title="You and your day report">
+      <p className="card-intro">
+        Your name shows on every page, report and printout, and on the pages you share with your manager. Signed in as <strong>{email}</strong>. The manager
+        email is kept in this browser.
+      </p>
       <form className="add-row" onSubmit={save}>
         <label className="field">
           <span>Your name</span>
-          <input value={p.name} onChange={(e) => setP({ ...p, name: e.target.value })} placeholder="e.g. Nathan van Veen" autoComplete="name" />
+          <input value={name} onChange={(e) => setNameValue(e.target.value)} placeholder="First and last name" autoComplete="name" maxLength={80} />
         </label>
         <label className="field">
           <span>Manager email</span>
-          <input type="email" value={p.managerEmail} onChange={(e) => setP({ ...p, managerEmail: e.target.value })} placeholder="manager@company.com" />
+          <input type="email" value={managerEmail} onChange={(e) => setManagerEmail(e.target.value)} placeholder="manager@company.com" />
         </label>
-        <button type="submit" className="btn btn-primary">
-          {saved ? 'Saved' : 'Save'}
+        <button type="submit" className="btn btn-primary" disabled={busy}>
+          {busy ? 'Saving…' : 'Save'}
         </button>
       </form>
+      {msg && (
+        <p className={msg.ok ? 'save-ok' : 'error-text'} role="status">
+          {msg.text}
+        </p>
+      )}
+    </Card>
+  );
+}
+
+/** The password that opens your shared pages (Commissions, Daily performance and the rest). Unique per person. */
+function SharingCard() {
+  const [state, setState] = useState<CommissionShareState | null | undefined>(undefined);
+  const [pw1, setPw1] = useState('');
+  const [pw2, setPw2] = useState('');
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    fetchCommissionShare().then(setState);
+  }, []);
+  const link = `${location.origin}${location.pathname}#/commissions`;
+  const save = async (e: FormEvent) => {
+    e.preventDefault();
+    setMsg(null);
+    if (pw1.length < 10) return setMsg({ ok: false, text: 'Use at least 10 characters.' });
+    if (pw1 !== pw2) return setMsg({ ok: false, text: "The two passwords don't match." });
+    setBusy(true);
+    try {
+      await setCommissionPassword(pw1, state?.title ?? null);
+      setPw1('');
+      setPw2('');
+      setMsg({ ok: true, text: state ? 'Password changed. The old one no longer works.' : 'Password set. Your shared pages now open with it.' });
+      setState(await fetchCommissionShare());
+    } catch (err) {
+      const text = errorMessage(err);
+      setMsg({ ok: false, text: /already in use|another password/i.test(text) ? 'Choose another password: this one is already in use.' : text });
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Card title="Your sharing password">
+      <p className="card-intro">
+        Opens your shared pages for your manager: Commissions, Daily performance and the others. The password decides whose report opens, so it must be yours alone.
+      </p>
+      <p className="share-status">
+        {state === undefined
+          ? 'Checking…'
+          : state
+            ? <>Set · sharing is <strong>{state.enabled ? 'on' : 'off'}</strong> · changed {fmtDate(state.updated_at)}</>
+            : 'Not set yet: your shared pages open for no one.'}
+      </p>
+      <form className="add-row" onSubmit={save} noValidate>
+        <label className="field">
+          <span>{state ? 'New password' : 'Password'}</span>
+          <input type="password" autoComplete="new-password" value={pw1} onChange={(e) => setPw1(e.target.value)} placeholder="At least 10 characters" />
+        </label>
+        <label className="field">
+          <span>Repeat</span>
+          <input type="password" autoComplete="new-password" value={pw2} onChange={(e) => setPw2(e.target.value)} />
+        </label>
+        <button type="submit" className="btn btn-primary" disabled={busy || !pw1 || !pw2}>
+          {busy ? 'Saving…' : state ? 'Change password' : 'Set password'}
+        </button>
+      </form>
+      {msg && (
+        <p className={msg.ok ? 'save-ok' : 'error-text'} role="status">
+          {msg.text}
+        </p>
+      )}
+      <p className="footnote">
+        Share link: <a href="#/commissions">{link}</a> · switch sharing on or off on the <a href="#/commissions">Commissions</a> page.
+      </p>
     </Card>
   );
 }
@@ -484,6 +581,7 @@ export function SettingsPage() {
       <div className="settings-grid">
         <Goals />
         <ProfileCard />
+        <SharingCard />
         <Batches />
         <Products />
       </div>

@@ -1,3 +1,5 @@
+import { tourUrl } from '../lib/profile';
+import { useAccount } from '../lib/account';
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
@@ -43,8 +45,6 @@ export const ss = {
   },
 };
 
-/** The static platform tour, published beside the app (public/tour.html). */
-export const TOUR_URL = `${import.meta.env.BASE_URL}tour.html`;
 
 const CompassIcon = () => (
   <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true" focusable="false">
@@ -53,9 +53,9 @@ const CompassIcon = () => (
   </svg>
 );
 
-export function TourLink({ className = '' }: { className?: string }) {
+export function TourLink({ className = '', name }: { className?: string; name?: string | null }) {
   return (
-    <a className={`pbtn pbtn-ghost cm-tour-btn ${className}`} href={TOUR_URL}>
+    <a className={`pbtn pbtn-ghost cm-tour-btn ${className}`} href={tourUrl(name)}>
       <CompassIcon />
       Take the tour
     </a>
@@ -406,6 +406,7 @@ export function PasswordForm({ title, busy, error, onSubmit }: { title: string; 
 
 export function CommissionsOwnerPage() {
   useNoIndex();
+  const { name: accountName } = useAccount();
   const refreshAll = useRefreshAll();
   const [report, setReport] = useState<CommissionReport | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -417,11 +418,12 @@ export function CommissionsOwnerPage() {
     try {
       const r = await fetchCommissionReport();
       if ('error' in r) setError(ERROR_TEXT[r.error]);
-      else setReport(r.report);
+      // No sharing set up yet: the database falls back to "Commissions"; show the person's name instead.
+      else setReport(!r.report.title || r.report.title === 'Commissions' ? { ...r.report, title: accountName } : r.report);
     } catch (e) {
       setError(errorMessage(e));
     }
-  }, []);
+  }, [accountName]);
   useEffect(() => {
     void load();
   }, [load]);
@@ -477,7 +479,7 @@ export function CommissionsOwnerPage() {
           </div>
         )}
         {!report && !error ? <Loading lines={8} label="Loading commissions" /> : report && <Report report={report} owner={owner} />}
-        {report && <SharePanel title={report.title} />}
+        {report && <SharePanel />}
       </div>
       {pending && (
         <ConfirmDialog
@@ -496,7 +498,7 @@ export function CommissionsOwnerPage() {
   );
 }
 
-function SharePanel({ title }: { title: string }) {
+function SharePanel() {
   const link = `${location.origin}${location.pathname}#/commissions`;
   const [copied, setCopied] = useState(false);
   const [state, setState] = useState<CommissionShareState | null | undefined>(undefined);
@@ -531,7 +533,10 @@ function SharePanel({ title }: { title: string }) {
     if (pw1 !== pw2) return setPwMsg({ ok: false, text: "The two passwords don't match." });
     setBusy('pw');
     try {
-      await setCommissionPassword(pw1, state?.title || title);
+      // Keep the shared title; without one the database uses your name.
+      await setCommissionPassword(pw1, state?.title ?? null);
+      setState(await fetchCommissionShare());
+      setKnown(true);
       setPw1('');
       setPw2('');
       setPwMsg({ ok: true, text: 'Password changed. The old one no longer works.' });
@@ -586,13 +591,13 @@ function SharePanel({ title }: { title: string }) {
               <span className="sr-only">Shared link</span>
             </button>
             <span>
-              {known === null ? 'Current state unknown' : known ? 'On: the link opens with the password' : 'Off: the link opens nothing, even with the password'}
+              {state === undefined ? 'Checking…' : state === null ? 'Not set up yet: set a password first' : known ? 'On: the link opens with the password' : 'Off: the link opens nothing, even with the password'}
             </span>
           </div>
           {shareErr && <p className="cm-error">{shareErr}</p>}
         </div>
         <form className="cm-share-block" onSubmit={changePw} noValidate>
-          <span className="cm-label">Change password</span>
+          <span className="cm-label">{state ? 'Change password' : 'Set a password'}</span>
           <label className="sr-only" htmlFor="cm-new1">
             New password
           </label>
@@ -602,7 +607,7 @@ function SharePanel({ title }: { title: string }) {
           </label>
           <input id="cm-new2" type="password" autoComplete="new-password" placeholder="Repeat new password" value={pw2} onChange={(e) => setPw2(e.target.value)} />
           <button type="submit" className="pbtn pbtn-ghost pbtn-small" disabled={busy === 'pw' || !pw1 || !pw2}>
-            {busy === 'pw' ? 'Saving…' : 'Change password'}
+            {busy === 'pw' ? 'Saving…' : state ? 'Change password' : 'Set password'}
           </button>
           {pwMsg && (
             <p className={pwMsg.ok ? 'cm-ok-text' : 'cm-error'} role="status">

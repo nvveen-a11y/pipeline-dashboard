@@ -215,6 +215,8 @@ export function MailsReminder() {
   const { list, sentToday, loaded } = useMails();
   if (!loaded) return null;
   if (!list.length) {
+    // Nothing was queued and nothing sent (a quiet day, or a new colleague): no section at all.
+    if (!sentToday) return null;
     return (
       <section className="mail-remind mail-remind-done rsec" aria-label="Mails">
         <p>

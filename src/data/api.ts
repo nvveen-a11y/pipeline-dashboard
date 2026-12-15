@@ -34,6 +34,7 @@ import type { FollowUpGap } from './types';
 import type { PerfDay, PerfMonth, PerfMonthDay, PerformanceReport } from './types';
 import type { MailItem, MailQueue } from './types';
 import type { FollowUpType, LeadPick, UpcomingItem } from './types';
+import type { MyProfile } from './types';
 import type { CommissionMonth, CommissionReport, CommissionReportError, CommissionShareState, CommissionStatus } from './types';
 import { addDays, amsDate, DateRange, rangeInstants, startOfDayInstant, startOfWeek } from '../lib/time';
 
@@ -1250,8 +1251,12 @@ export async function fetchCommissionReport(password?: string): Promise<Commissi
 }
 
 /** Owner only. At least 10 characters (checked in the database too). */
-export async function setCommissionPassword(password: string, title: string): Promise<void> {
-  check(await supabase.rpc('set_commission_password', { p_password: password, p_title: title }));
+export async function setCommissionPassword(password: string, title: string | null): Promise<void> {
+  const res = await supabase.rpc('set_commission_password', { p_password: password, p_title: title || null });
+  if (res.error && /already in use/i.test(res.error.message)) {
+    throw new Error('Choose another password: this one is already in use by someone else.');
+  }
+  check(res);
 }
 
 /** Owner only: switch the shared link off or on without changing the password. */
@@ -1539,4 +1544,57 @@ export async function searchLeads(term: string, limit = 8): Promise<LeadPick[]> 
       .order('last_activity_at', { ascending: false, nullsFirst: false })
       .limit(limit),
   ) as LeadPick[];
+}
+
+// ---- Colleagues: own login (Update 19) ------------------------------------------------------
+
+export async function fetchMyProfile(): Promise<MyProfile> {
+  const p = check(await supabase.rpc('get_my_profile')) as Partial<MyProfile> | null;
+  return { display_name: p?.display_name ?? null, must_change_password: p?.must_change_password === true, email: p?.email ?? null };
+}
+
+/** New password for the signed-in user, then clears must_change_password. */
+export async function changePassword(password: string): Promise<void> {
+  const { error } = await supabase.auth.updateUser({ password });
+  if (error) {
+    throw new Error(
+      /different from the old/i.test(error.message)
+        ? 'Choose a password that is different from your current one.'
+        : /weak|short|characters/i.test(error.message)
+          ? `This password is too weak: ${error.message}`
+          : error.message,
+    );
+  }
+  check(await supabase.rpc('password_changed'));
+}
+
+/** Only display_name can be changed. Returns false when the profile row does not exist. */
+export async function saveDisplayName(userId: string, name: string): Promise<boolean> {
+  const rows = check(
+    await supabase.from('profiles').update({ display_name: name.trim() || null }).eq('owner', userId).select('display_name'),
+  ) as unknown[];
+  return rows.length > 0;
+}
+
+/** The dashboard address the reset link returns to. */
+export function dashboardUrl(): string {
+  return `${window.location.origin}${import.meta.env.BASE_URL}`;
+}
+
+export async function sendPasswordReset(email: string): Promise<void> {
+  const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: dashboardUrl() });
+  if (error) throw new Error(/rate limit|security purposes/i.test(error.message) ? 'Please wait a minute before asking for another link.' : error.message);
+}
+
+/** Has this user logged anything yet? (new colleagues: 0 → empty states and the tour nudge) */
+export async function countMyEvents(): Promise<number> {
+  const { count, error } = await supabase.from('events').select('id', { count: 'exact', head: true });
+  if (error) throw new Error(error.message);
+  return count ?? 0;
+}
+
+/** Fires when Supabase signs the user in from a password-reset link. */
+export function onPasswordRecovery(cb: () => void): () => void {
+  const { data } = supabase.auth.onAuthStateChange((event) => event === 'PASSWORD_RECOVERY' && cb());
+  return () => data.subscription.unsubscribe();
 }
