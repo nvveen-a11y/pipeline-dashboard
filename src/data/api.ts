@@ -3,7 +3,7 @@
  * security limits rows to that user, so nothing here filters on `owner`.
  */
 import type { PostgrestError, Session } from '@supabase/supabase-js';
-import { supabase } from './supabase';
+import { supabase, supabaseAnonKey, supabaseUrl } from './supabase';
 import type {
   BatchRow,
   OppLine,
@@ -36,6 +36,7 @@ import type { MailItem, MailQueue } from './types';
 import type { FollowUpType, LeadPick, UpcomingItem } from './types';
 import type { MyProfile } from './types';
 import type { LeadMails } from './types';
+import type { ExtraWork, SharedTodos, ShareError, WorkProjectRow } from './types';
 import type { CommissionMonth, CommissionReport, CommissionReportError, CommissionShareState, CommissionStatus } from './types';
 import { addDays, amsDate, DateRange, rangeInstants, startOfDayInstant, startOfWeek } from '../lib/time';
 
@@ -1643,4 +1644,125 @@ export async function fetchEmailsPerMonth(password: string | null): Promise<Map<
   const d = data as { error?: string; mails_sent?: { month: string; mails: number }[] } | null;
   if (!d || d.error) return null;
   return new Map((d.mails_sent ?? []).map((m) => [m.month.slice(0, 10), Number(m.mails)]));
+}
+
+// ---- Total extra work and To-dos (Update 21) ---------------------------------------------------
+
+export type Shared<T> = { data: T } | { error: ShareError };
+
+function sharedResult<T>(data: unknown): Shared<T> {
+  const d = data as { error?: string } | null;
+  if (d && typeof d === 'object' && 'error' in d && d.error) {
+    const e = d.error;
+    return { error: e === 'locked' || e === 'password_required' ? e : 'wrong_password' };
+  }
+  return { data: data as T };
+}
+
+/** get_extra_work: password null when signed in (the database then uses auth.uid()). */
+export async function fetchExtraWork(password: string | null): Promise<Shared<ExtraWork>> {
+  return sharedResult<ExtraWork>(check(await supabase.rpc('get_extra_work', { p_password: password })));
+}
+
+export async function fetchSharedTodos(password: string | null): Promise<Shared<SharedTodos>> {
+  return sharedResult<SharedTodos>(check(await supabase.rpc('get_shared_todos', { p_password: password })));
+}
+
+export async function setTodoListSharing(listKey: string, visible: boolean): Promise<void> {
+  check(await supabase.rpc('set_todo_list_sharing', { p_list_key: listKey, p_visible: visible }));
+}
+
+const WORK_PROJECT_COLS =
+  'id,title,subtitle,category,initiative,period_start,period_end,hours,hours_low,hours_high,hours_basis,hours_note,summary,highlights,breakdown,status,report_prefix,report_entry,cover_path,visible_to_manager,sort';
+
+/** The owner's own projects (row-level security limits the rows). */
+export async function fetchWorkProjects(): Promise<WorkProjectRow[]> {
+  return check(
+    await supabase.from('work_projects').select(WORK_PROJECT_COLS).order('sort').order('period_start', { ascending: false, nullsFirst: false }),
+  ) as WorkProjectRow[];
+}
+
+export type WorkProjectInput = Omit<WorkProjectRow, 'id' | 'report_prefix' | 'report_entry' | 'cover_path'> &
+  Partial<Pick<WorkProjectRow, 'report_prefix' | 'report_entry' | 'cover_path'>>;
+
+/** Insert (no id) or update. Never sends owner: the database fills it in. */
+export async function saveWorkProject(id: string | null, input: Partial<WorkProjectInput>): Promise<WorkProjectRow> {
+  const q = id
+    ? supabase.from('work_projects').update({ ...input, updated_at: new Date().toISOString() }).eq('id', id)
+    : supabase.from('work_projects').insert(input);
+  const rows = check(await q.select(WORK_PROJECT_COLS)) as WorkProjectRow[];
+  if (!rows.length) throw new Error('The project could not be saved.');
+  return rows[0];
+}
+
+const BUCKET = 'extra-work';
+
+/** Every file path under a storage folder (folders come back with id null). */
+export async function listStorageFolder(dir: string): Promise<string[]> {
+  const out: string[] = [];
+  const walk = async (d: string) => {
+    for (let offset = 0; ; offset += 100) {
+      const { data, error } = await supabase.storage.from(BUCKET).list(d, { limit: 100, offset });
+      if (error) throw new Error(error.message);
+      for (const it of data ?? []) {
+        const full = `${d}/${it.name}`;
+        if (it.id === null) await walk(full);
+        else out.push(full);
+      }
+      if (!data || data.length < 100) break;
+    }
+  };
+  await walk(dir.replace(/\/+$/, ''));
+  return out;
+}
+
+export async function removeStorageFolder(dir: string): Promise<number> {
+  const paths = await listStorageFolder(dir);
+  for (let i = 0; i < paths.length; i += 100) {
+    const { error } = await supabase.storage.from(BUCKET).remove(paths.slice(i, i + 100));
+    if (error) throw new Error(error.message);
+  }
+  return paths.length;
+}
+
+export async function uploadStorageFile(path: string, body: Blob, contentType: string): Promise<void> {
+  const { error } = await supabase.storage.from(BUCKET).upload(path, body, { upsert: true, contentType });
+  if (error) throw new Error(error.message);
+}
+
+/** Deletes the project and its uploaded report folder. */
+export async function deleteWorkProject(id: string, userId: string): Promise<void> {
+  await removeStorageFolder(`${userId}/${id}`);
+  check(await supabase.from('work_projects').delete().eq('id', id));
+}
+
+export interface ReportFiles {
+  entry: string;
+  /** Stored relative path → signed URL (valid for one hour). */
+  files: Record<string, string>;
+}
+export type ReportFilesResult = { ok: ReportFiles } | { error: 'wrong_password' | 'locked' | 'not_found' | 'password_required' | 'error'; status: number };
+
+/**
+ * Signed links to every file of a project's report, from the Edge Function
+ * extra-work-files. Signed in: the user's token; the manager: the anon key plus the password.
+ */
+export async function fetchReportFiles(projectId: string, password: string | null): Promise<ReportFilesResult> {
+  const { data } = await supabase.auth.getSession();
+  const token = data.session?.access_token ?? supabaseAnonKey;
+  let res: Response;
+  try {
+    res = await fetch(`${supabaseUrl}/functions/v1/extra-work-files`, {
+      method: 'POST',
+      headers: { apikey: supabaseAnonKey, Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify(password ? { project_id: projectId, password } : { project_id: projectId }),
+    });
+  } catch {
+    return { error: 'error', status: 0 };
+  }
+  const body = (await res.json().catch(() => null)) as (ReportFiles & { error?: string }) | null;
+  if (res.ok && body && body.files) return { ok: { entry: body.entry || 'index.html', files: body.files } };
+  const e = body?.error;
+  const code = res.status === 429 || e === 'locked' ? 'locked' : e === 'wrong_password' ? 'wrong_password' : e === 'password_required' ? 'password_required' : res.status === 404 ? 'not_found' : 'error';
+  return { error: code, status: res.status };
 }

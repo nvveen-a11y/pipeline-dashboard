@@ -38,3 +38,7 @@ if (authHash.recovery) {
 export const supabase = createClient(url || 'http://localhost', anonKey || 'missing', {
   auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'implicit' },
 });
+
+/** For direct Edge Function calls (the manager has no session, only the anon key). */
+export const supabaseUrl = url || 'http://localhost';
+export const supabaseAnonKey = anonKey || 'missing';

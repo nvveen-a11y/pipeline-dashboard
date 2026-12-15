@@ -17,6 +17,7 @@ import { ConfirmDialog } from '../components/ConfirmDialog';
 import { Loading } from '../components/ui';
 import { fmtInt, fmtMonth as fmtMonthRaw, fmtPhone, telHref } from '../lib/format';
 import { useRefreshAll } from '../lib/useRefreshAll';
+import { ManagerTabs } from '../components/ManagerTabs';
 
 /** Password lives in memory and sessionStorage only (gone when the tab closes). */
 export const PW_KEY = 'commissions.pw';
@@ -465,6 +466,7 @@ export function CommissionsOwnerPage() {
   return (
     <div className="cm-page cm-owner">
       <div className="cm-wrap">
+        <ManagerTabs />
         {error && (
           <div className="error-box" role="alert">
             <span>{error}</span>

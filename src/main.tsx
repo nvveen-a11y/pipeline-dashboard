@@ -7,6 +7,7 @@ import './daily.css';
 import './briefing.css';
 import './commissions.css';
 import './calendar.css';
+import './manager.css';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

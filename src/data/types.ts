@@ -1022,3 +1022,89 @@ export interface LeadMails {
   from_mail_list: number;
   from_mailbox: number;
 }
+
+// ---- Total extra work and To-dos (Update 21) -------------------------------------------------
+
+export type ProjectInitiative = 'assigned' | 'own';
+export type ProjectStatus = 'done' | 'live' | 'in_progress';
+export const HOURS_BASES = ['AI estimate', 'Tracked', 'Own estimate'] as const;
+export interface ProjectHighlight { value: string; label: string }
+export interface ProjectBreakdown { label: string; hours: number }
+
+/** One project as get_extra_work returns it. */
+export interface WorkProjectView {
+  id: string;
+  title: string;
+  subtitle: string | null;
+  category: string;
+  initiative: ProjectInitiative;
+  period_start: string | null;
+  period_end: string | null;
+  hours: number | null;
+  hours_low: number | null;
+  hours_high: number | null;
+  hours_basis: string;
+  hours_note: string | null;
+  summary: string | null;
+  highlights: ProjectHighlight[];
+  breakdown: ProjectBreakdown[];
+  status: ProjectStatus;
+  has_report: boolean;
+  cover_path: string | null;
+}
+
+/** get_extra_work(p_password). */
+export interface ExtraWork {
+  title: string;
+  generated_at: string;
+  totals: { project_hours: number; log_hours: number; projects: number };
+  daily_log: { month: string; category: string; items: number; minutes: number }[];
+  projects: WorkProjectView[];
+}
+
+/** A row of work_projects as the owner edits it. */
+export interface WorkProjectRow extends Omit<WorkProjectView, 'has_report'> {
+  report_prefix: string | null;
+  report_entry: string | null;
+  visible_to_manager: boolean;
+  sort: number;
+}
+
+export type ShareError = 'wrong_password' | 'locked' | 'password_required';
+
+export interface TodoItem {
+  text: string;
+  tag: string | null;
+  category: string | null;
+  lead: string | null;
+  added: string;
+  done?: string;
+}
+export interface TodoList {
+  key: string;
+  name: string;
+  visible_to_manager: boolean;
+  open: TodoItem[];
+  finished: TodoItem[];
+}
+/** get_shared_todos(p_password). */
+export interface SharedTodos {
+  title: string;
+  generated_at: string;
+  lists: TodoList[];
+  categories: { month: string; category: string; finished: number }[];
+  mails_sent: { month: string; mails: number }[];
+}
+
+/** To-do categories, each with its own colour (light and dark friendly mid tones). */
+export const TODO_CATEGORIES: { name: string; color: string }[] = [
+  { name: 'Leads & follow-ups', color: '#2f80c2' },
+  { name: 'Meetings', color: '#8a5cd1' },
+  { name: 'Emails', color: '#1f9d8b' },
+  { name: 'Writing & documents', color: '#c27a1f' },
+  { name: 'Tooling & automation', color: '#d0507a' },
+  { name: 'Planning, admin & learning', color: '#5b8c2a' },
+  { name: 'Other', color: '#7d8590' },
+];
+export const todoColor = (c: string | null | undefined) =>
+  TODO_CATEGORIES.find((x) => x.name.toLowerCase() === (c ?? '').toLowerCase())?.color ?? '#7d8590';

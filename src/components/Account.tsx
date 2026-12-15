@@ -90,7 +90,7 @@ export function PasswordGate() {
   );
 }
 
-function Dialog({ title, children, onClose }: { title: string; children: React.ReactNode; onClose: () => void }) {
+export function Dialog({ title, children, onClose, wide = false }: { title: string; children: React.ReactNode; onClose: () => void; wide?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const prev = document.activeElement as HTMLElement | null;
@@ -108,7 +108,7 @@ function Dialog({ title, children, onClose }: { title: string; children: React.R
   }, [onClose]);
   return (
     <div className="confirm-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="confirm account-dialog" role="dialog" aria-modal="true" aria-labelledby="acct-title" ref={ref}>
+      <div className={`confirm account-dialog${wide ? " account-dialog-wide" : ""}`} role="dialog" aria-modal="true" aria-labelledby="acct-title" ref={ref}>
         <h2 id="acct-title">{title}</h2>
         {children}
       </div>

@@ -7,6 +7,8 @@ import { SessionProvider, useSession } from './lib/session';
 import { EarnedPage } from './pages/Earned';
 import { CommissionsOwnerPage } from './pages/Commissions';
 import { PublicReports } from './pages/PublicReports';
+import { ExtraWorkOwnerPage } from './pages/ExtraWork';
+import { TodosOwnerPage } from './pages/Todos';
 import { PerformanceOwnerPage } from './pages/Performance';
 import { CalendarPage } from './pages/Calendar';
 import { BriefingPage } from './pages/Briefing';
@@ -49,7 +51,7 @@ function Shell() {
   }
   // The commissions report is public (password-protected in the database) and shows
   // nothing else of the dashboard to someone who is not signed in.
-  if (!session) return pathname === '/commissions' || pathname.startsWith('/performance') ? <PublicReports /> : <SignInPage />;
+  if (!session) return pathname === '/commissions' || pathname === '/extra-work' || pathname === '/todos' || pathname.startsWith('/performance') ? <PublicReports /> : <SignInPage />;
   return (
     // Keyed on the user so filters and caches reset when someone else signs in.
     <AccountProvider key={session.user.id} userId={session.user.id} email={session.user.email ?? ''}>
@@ -85,6 +87,8 @@ function Shell() {
           <Route path="/performance" element={<PerformanceOwnerPage />} />
           <Route path="/performance/:day" element={<PerformanceOwnerPage />} />
           <Route path="/performance/month/:ym" element={<PerformanceOwnerPage />} />
+          <Route path="/extra-work" element={<ExtraWorkOwnerPage />} />
+          <Route path="/todos" element={<TodosOwnerPage />} />
           <Route path="/settings" element={<SettingsPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

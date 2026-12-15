@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { Bar, BarChart, CartesianGrid, ComposedChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { errorMessage, fetchCommissionShare, fetchEmailsPerMonth, fetchEmailsSentOn, fetchPerformanceReport } from '../data/api';
 import { useAsync } from '../lib/useAsync';
+import { ManagerTabs } from '../components/ManagerTabs';
 import type { CommissionReportError, CommissionShareState, PerfDay, PerfMonth, PerfMonthDay, PerformanceReport } from '../data/types';
 import { OPP_STAGE_LABEL, WORK_CATEGORIES } from '../data/types';
 import { Empty, Loading, Progress } from '../components/ui';
@@ -649,6 +650,7 @@ function MonthView({ m, emails, onOpenDay }: { m: PerfMonth; emails: number | nu
 export function PerformanceOwnerPage() {
   return (
     <div className="page pf-owner">
+      <ManagerTabs />
       <h1 className="page-title">Shared Daily performance</h1>
       <PerformanceView password={null} owner />
     </div>

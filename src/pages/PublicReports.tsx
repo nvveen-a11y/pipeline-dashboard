@@ -1,14 +1,17 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
-import { NavLink, Navigate, Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes } from 'react-router-dom';
 import { errorMessage, fetchCommissionReport } from '../data/api';
 import type { CommissionReport, CommissionReportError } from '../data/types';
 import { Loading } from '../components/ui';
 import { ERROR_TEXT, PasswordForm, Report, ss, TourLink, useNoIndex } from './Commissions';
 import { PerformanceView } from './Performance';
+import { ExtraWorkView } from './ExtraWork';
+import { TodosView } from './Todos';
+import { ManagerTabs } from '../components/ManagerTabs';
 
 /**
- * Public, password-protected reports for the manager: Commissions and Daily performance
- * behind one gate. The password is checked by the database on every call; after a correct
+ * Public, password-protected pages for the manager: Commissions, Daily performance,
+ * Total extra work and To-dos behind one gate. The password is checked by the database on every call; after a correct
  * one it is kept in sessionStorage for this tab (closing the tab forgets it), so switching
  * between the two pages does not ask again. Lock forgets it straight away.
  */
@@ -93,14 +96,7 @@ export function PublicReports() {
         {confirmed && (
           <header className="pub-head no-print">
             <span className="pub-title">{title}</span>
-            <nav className="pub-tabs" aria-label="Reports">
-              <NavLink to="/commissions" className={({ isActive }) => (isActive ? 'on' : '')}>
-                Commissions
-              </NavLink>
-              <NavLink to="/performance" className={({ isActive }) => (isActive ? 'on' : '')}>
-                Daily performance
-              </NavLink>
-            </nav>
+            <ManagerTabs className="pub-tabs" />
             <button type="button" className="pbtn pbtn-ghost pbtn-small pub-lock" onClick={lock}>
               <span aria-hidden="true">🔒 </span>Lock
             </button>
@@ -112,6 +108,8 @@ export function PublicReports() {
             <Route path="/performance" element={<SharedPerformance />} />
             <Route path="/performance/:day" element={<SharedPerformance />} />
             <Route path="/performance/month/:ym" element={<SharedPerformance />} />
+            <Route path="/extra-work" element={<SharedExtraWork />} />
+            <Route path="/todos" element={<SharedTodos />} />
             <Route path="*" element={<Navigate to="/performance" replace />} />
           </Routes>
         </main>
@@ -148,4 +146,14 @@ function SharedCommissions() {
 function SharedPerformance() {
   const { password, ok, fail } = useShareGate();
   return <PerformanceView password={password} onTitle={ok} onDenied={fail} />;
+}
+
+function SharedExtraWork() {
+  const { password, ok, fail } = useShareGate();
+  return <ExtraWorkView password={password} onTitle={ok} onDenied={fail} />;
+}
+
+function SharedTodos() {
+  const { password, ok, fail } = useShareGate();
+  return <TodosView password={password} onTitle={ok} onDenied={fail} />;
 }
