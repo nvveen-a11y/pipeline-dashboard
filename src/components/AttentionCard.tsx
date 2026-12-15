@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { hubspotUrl } from '../data/api';
 import { RemindMenu, ReminderText, useAttention } from '../lib/attention';
 import { ImportantMark } from '../lib/important';
+import { ScheduleButton } from '../lib/schedule';
 import { PhoneLink } from './Contact';
 import { LeadDrawerByKey } from './LeadDrawerByKey';
 import { PriorityPill } from './Priority';
@@ -71,6 +72,7 @@ export function AttentionCard() {
               </div>
               <div className="att-actions">
                 <RemindMenu lead={leadRef} current={a.remind_at} />
+                <ScheduleButton variant="small" lead={leadRef} />
                 <button type="button" className="btn btn-small btn-ghost att-remove" onClick={() => void remove(a)} aria-label={`Remove ${a.lead_name} from Needs attention`}>
                   Remove ⚑
                 </button>

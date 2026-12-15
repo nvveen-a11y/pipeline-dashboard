@@ -6,6 +6,7 @@ import { useAttention } from '../lib/attention';
 import { fmtEur } from '../lib/format';
 import { daysAgoText, useGaps } from '../lib/gaps';
 import { ImportantMark } from '../lib/important';
+import { ScheduleButton } from '../lib/schedule';
 import { PhoneLink } from './Contact';
 import { LeadDrawerByKey } from './LeadDrawerByKey';
 import { PriorityPill } from './Priority';
@@ -71,6 +72,7 @@ export function FollowUpCard() {
                 </div>
               </div>
               <div className="gap-actions">
+                <ScheduleButton variant="small" lead={{ lead_name: g.name, lead_key: g.lead_key, hubspot_record_id: g.hubspot_record_id }} />
                 <button
                   type="button"
                   className="btn btn-small btn-ghost gap-flag"

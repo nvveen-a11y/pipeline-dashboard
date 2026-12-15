@@ -19,6 +19,7 @@ import { ImportantProvider } from './lib/important';
 import { AttentionProvider } from './lib/attention';
 import { GapsProvider } from './lib/gaps';
 import { MailsProvider } from './lib/mails';
+import { ScheduleProvider } from './lib/schedule';
 import { MailsPage } from './pages/Mails';
 import { LeadDrawerByKey } from './components/LeadDrawerByKey';
 import { useState } from 'react';
@@ -54,6 +55,7 @@ function Shell() {
       <AttentionProvider>
       <GapsProvider>
       <MailsProvider>
+      <ScheduleProvider>
       <ImportantProvider onOpenLead={(key, name) => setNoteLead({ key, name })}>
       <a href="#main" className="skip-link" onClick={(e) => { e.preventDefault(); document.getElementById('main')?.focus(); }}>
         Skip to content
@@ -83,6 +85,7 @@ function Shell() {
       <BriefingModal />
       {noteLead && <LeadDrawerByKey leadKey={noteLead.key} name={noteLead.name} onClose={() => setNoteLead(null)} />}
       </ImportantProvider>
+      </ScheduleProvider>
       </MailsProvider>
       </GapsProvider>
       </AttentionProvider>

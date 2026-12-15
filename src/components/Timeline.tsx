@@ -46,6 +46,10 @@ function TimelineItem({ e }: { e: TimelineEvent }) {
     const prob = m.probability != null && m.probability !== '' ? ` (${m.probability} %)` : '';
     title = `Opportunity${stage ? ` · ${stage}${prob}` : prob}`;
     tone = 'opp';
+  } else if (e.kind === 'plan') {
+    // Planned from the dashboard (schedule_follow_up): not a call and not an outcome.
+    title = e.follow_up_at ? `📅 Callback planned for ${fmtDateTime(e.follow_up_at)}` : '📅 Callback planned';
+    tone = 'plan';
   } else if (e.kind === 'sale') {
     title = lines ? `Sale · ${fmtEur(lines.commission)} commission` : 'Sale';
     tone = 'good';
@@ -72,9 +76,10 @@ function TimelineItem({ e }: { e: TimelineEvent }) {
         {important?.cleared && <span className="imp-handled-tag">handled {fmtDateTime(important.cleared)}</span>}
         {e.voided_at && (
           <span className="voided-tag" title={`Removed ${fmtDateTime(e.voided_at)}`}>
-            Sale removed
+            {e.kind === 'plan' ? 'Moved or cancelled' : 'Sale removed'}
           </span>
         )}
+        {e.kind === 'plan' && <span className="pill pill-muted tl-plan-type">{e.outcome === 'personal_callback' ? 'Personal callback · 30 min' : 'General callback · 15 min'}</span>}
         {isMail(e) && <span className="pill pill-mid">Mail sent</span>}
         <time className="muted num" dateTime={e.occurred_at}>
           {fmtDateTime(e.occurred_at)}
@@ -83,7 +88,7 @@ function TimelineItem({ e }: { e: TimelineEvent }) {
       {lines && <div className="tl-line">{lines.text}</div>}
       {e.reason_text && <div className="tl-line">Reason: {e.reason_text}</div>}
       {e.note && <div className="tl-line tl-note">{e.note}</div>}
-      {e.follow_up_at && <div className="tl-line due-text">Follow-up {fmtDateTime(e.follow_up_at)}</div>}
+      {e.follow_up_at && e.kind !== 'plan' && <div className="tl-line due-text">Follow-up {fmtDateTime(e.follow_up_at)}</div>}
     </li>
   );
 }

@@ -1,4 +1,5 @@
 import { MailBanner } from './Mails';
+import { ScheduleButton } from '../lib/schedule';
 import { GapMark } from '../lib/gaps';
 import { AttentionFlag, AttentionToggle } from '../lib/attention';
 import { ImportantBox, ImportantMark, useImportant } from '../lib/important';
@@ -157,6 +158,9 @@ export function LeadDrawer({
               </div>
               <div className="drawer-attention">
                 <AttentionToggle lead={{ lead_name: lead.name, lead_key: lead.lead_key, hubspot_record_id: lead.hubspot_record_id }} />
+                <ScheduleButton
+                  lead={{ lead_name: lead.name, lead_key: lead.lead_key, hubspot_record_id: lead.hubspot_record_id, last_note: lead.last_note ?? lead.last_outcome_text ?? null, planned_at: lead.next_follow_up_at }}
+                />
               </div>
               <div className="drawer-contact">
                 <LeadLinks hubspotId={lead.hubspot_record_id} website={lead.website} name={lead.name} phone={lead.phone} />

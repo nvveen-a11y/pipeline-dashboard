@@ -33,6 +33,7 @@ import type { DailyPerformance, WorkDay, WorkItem, WorkItemInput } from './types
 import type { FollowUpGap } from './types';
 import type { PerfDay, PerfMonth, PerfMonthDay, PerformanceReport } from './types';
 import type { MailItem, MailQueue } from './types';
+import type { FollowUpType, LeadPick, UpcomingItem } from './types';
 import type { CommissionMonth, CommissionReport, CommissionReportError, CommissionShareState, CommissionStatus } from './types';
 import { addDays, amsDate, DateRange, rangeInstants, startOfDayInstant, startOfWeek } from '../lib/time';
 
@@ -1493,4 +1494,49 @@ export async function fetchMailsSentOn(day: string): Promise<number> {
   const res = await supabase.from('mail_queue').select('id', { count: 'exact', head: true }).gte('sent_at', fromIso).lt('sent_at', toIso);
   if (res.error) throw new Error(res.error.message);
   return res.count ?? 0;
+}
+
+// ---- Schedule a callback (Update 18) ----------------------------------------------------
+
+/** Plans (or moves) the lead's callback. Voids an earlier future plan; not a call or an outcome. */
+export async function scheduleFollowUp(
+  leadName: string,
+  at: Date,
+  type: FollowUpType,
+  note: string | null,
+  hubspotRecordId: string | null,
+): Promise<{ id: string; at: string; type: FollowUpType }> {
+  return check(
+    await supabase.rpc('schedule_follow_up', {
+      p_lead_name: leadName,
+      p_at: at.toISOString(),
+      p_type: type,
+      p_note: note && note.trim() ? note.trim() : null,
+      p_hubspot_record_id: hubspotRecordId ?? null,
+    }),
+  ) as { id: string; at: string; type: FollowUpType };
+}
+
+/** Voids the lead's future planned callbacks; returns how many. */
+export async function cancelFollowUp(leadName: string): Promise<number> {
+  return Number(check(await supabase.rpc('cancel_follow_up', { p_lead_name: leadName })) ?? 0);
+}
+
+export async function fetchUpcoming(days: number): Promise<UpcomingItem[]> {
+  const raw = check(await supabase.rpc('get_upcoming', { p_days: days })) as UpcomingItem[] | null;
+  return (Array.isArray(raw) ? raw : []).map((i) => ({ ...i, potential_eur: i.potential_eur == null ? null : Number(i.potential_eur) }));
+}
+
+/** Leads by name for the calendar's "plan a callback here" search. */
+export async function searchLeads(term: string, limit = 8): Promise<LeadPick[]> {
+  const t = term.trim();
+  if (!t) return [];
+  return check(
+    await supabase
+      .from('v_pipeline')
+      .select('name,lead_key,hubspot_record_id,last_note,last_outcome_text,brand')
+      .ilike('name', `%${escapeLike(t)}%`)
+      .order('last_activity_at', { ascending: false, nullsFirst: false })
+      .limit(limit),
+  ) as LeadPick[];
 }

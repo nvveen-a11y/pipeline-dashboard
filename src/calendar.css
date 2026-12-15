@@ -155,3 +155,14 @@
 .cal-item.k-reminder.s-overdue .cal-time { color: var(--red-ink); font-weight: 600; }
 .k-reminder-text { color: var(--att-ink); }
 .cal-reminder-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 6px 0 12px; }
+
+/* Update 18: day view, plan in an empty slot, drag to move */
+.cal-weekview.is-day .cal-wk-head, .cal-weekview.is-day .cal-wk-allday, .cal-weekview.is-day .cal-wk-grid { grid-template-columns: 56px minmax(0, 1fr); }
+.cal-weekview.is-day .cal-wk-col .cal-item { font-size: 12px; }
+.cal-wk-col { cursor: copy; }
+.cal-wk-col .cal-item { cursor: pointer; }
+.cal-wk-col .cal-item.is-draggable { cursor: grab; }
+.cal-slot-ghost { position: absolute; left: 2px; right: 2px; z-index: 0; border: 1px dashed var(--green); background: var(--tint-green); color: var(--green-ink); border-radius: 4px; font-size: 10px; line-height: 1; padding: 1px 4px; pointer-events: none; overflow: hidden; white-space: nowrap; }
+.cal-slot-ghost.is-drop { z-index: 3; border-style: solid; font-weight: 700; font-size: 11px; height: 26px !important; }
+.cal-plan-btn { margin-left: auto; }
+.cal-sched { display: grid; gap: 6px; justify-items: start; }

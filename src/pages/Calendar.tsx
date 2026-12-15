@@ -16,6 +16,8 @@ import { ErrorBox, Loading } from '../components/ui';
 import { errorMessage } from '../data/api';
 import { useFilters } from '../lib/filters';
 import { fmtEur as fmtEurBase, fmtInt, fmtTime } from '../lib/format';
+import { atInstant, daySlots, fmtHm, fmtPlan, overlapsWith, ScheduleButton, typeMinutes, useSchedule } from '../lib/schedule';
+import { ConfirmDialog } from '../components/ConfirmDialog';
 
 const eur2 = new Intl.NumberFormat('nl-NL', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 /** Whole euros stay whole ("€ 135"); anything with cents always shows two decimals ("€ 88,20"). */
@@ -28,10 +30,11 @@ import { addDays, amsDate, amsMinutes, DateStr, endOfMonth, startOfMonth, startO
 
 // ---- Basics ------------------------------------------------------------------------------------
 
-type View = 'month' | 'week' | 'agenda';
+type View = 'month' | 'week' | 'day' | 'agenda';
 const VIEWS: { key: View; label: string }[] = [
   { key: 'month', label: 'Month' },
   { key: 'week', label: 'Week' },
+  { key: 'day', label: 'Day' },
   { key: 'agenda', label: 'Agenda' },
 ];
 const REFRESH_MS = 120_000;
@@ -60,6 +63,7 @@ function rangeOf(view: View, date: DateStr): { from: DateStr; to: DateStr } {
     const from = startOfWeek(date);
     return { from, to: addDays(from, 6) };
   }
+  if (view === 'day') return { from: date, to: date };
   if (view === 'agenda') return { from: date, to: addDays(date, 29) };
   const from = startOfWeek(startOfMonth(date));
   const last = endOfMonth(date);
@@ -68,6 +72,7 @@ function rangeOf(view: View, date: DateStr): { from: DateStr; to: DateStr } {
 
 function step(view: View, date: DateStr, dir: 1 | -1): DateStr {
   if (view === 'week') return addDays(date, 7 * dir);
+  if (view === 'day') return addDays(date, dir);
   if (view === 'agenda') return addDays(date, 30 * dir);
   const [y, m] = date.split('-').map(Number);
   const d = new Date(Date.UTC(y, m - 1 + dir, 1));
@@ -148,12 +153,36 @@ function itemLabel(i: CalendarItem): string {
   return `${CALENDAR_KIND_LABEL[i.kind]}${status}, ${when}: ${i.lead_name}${i.title ? `, ${i.title}` : ''}${money(i) ? `, ${money(i)}` : ''}`;
 }
 
-function Chip({ item, onOpen, compact = false, style }: { item: CalendarItem; onOpen: (i: CalendarItem) => void; compact?: boolean; style?: React.CSSProperties }) {
+/** Callbacks still to do can be dragged to another time in the week and day grids. */
+const canMove = (i: CalendarItem) => i.kind === 'callback' && i.status !== 'done' && !i.all_day;
+
+function Chip({
+  item,
+  onOpen,
+  compact = false,
+  style,
+  onDragStart,
+}: {
+  item: CalendarItem;
+  onOpen: (i: CalendarItem) => void;
+  compact?: boolean;
+  style?: React.CSSProperties;
+  onDragStart?: (i: CalendarItem, e: React.DragEvent<HTMLButtonElement>) => void;
+}) {
   const cls = `cal-item k-${item.kind} s-${item.status} ${item.all_day ? 'is-allday' : ''} ${isMuted(item) ? 'is-muted' : ''}`;
   const sub =
     item.kind === 'callback' ? null : item.kind === 'reminder' ? item.title || null : item.kind === 'next_step' ? item.title : item.kind === 'close' ? `${item.title} · ${money(item)}` : `${item.title} · ${money(item)}`;
   return (
-    <button type="button" className={cls} onClick={() => onOpen(item)} aria-label={itemLabel(item)} title={itemLabel(item)} style={style}>
+    <button
+      type="button"
+      className={`${cls} ${onDragStart ? 'is-draggable' : ''}`}
+      onClick={() => onOpen(item)}
+      aria-label={itemLabel(item)}
+      title={onDragStart ? `${itemLabel(item)} · drag to move` : itemLabel(item)}
+      style={style}
+      draggable={onDragStart ? true : undefined}
+      onDragStart={onDragStart ? (e) => onDragStart(item, e) : undefined}
+    >
       <span className="cal-item-line">
         <KindIcon kind={item.kind} />
         {!item.all_day && <span className="cal-time">{fmtTime(item.at)}</span>}
@@ -345,10 +374,39 @@ function layout(items: CalendarItem[]): { item: CalendarItem; top: number; col: 
   return out;
 }
 
-function WeekView({ date, byDay, today, onOpen, onOpenDay }: { date: DateStr; byDay: Map<DateStr, CalendarItem[]>; today: DateStr; onOpen: (i: CalendarItem) => void; onOpenDay: (d: DateStr) => void }) {
-  const from = startOfWeek(date);
-  const days = daysBetween(from, addDays(from, 6));
+const slotAt = (e: { clientY: number }, col: HTMLElement, offset = 0) => {
+  const r = col.getBoundingClientRect();
+  const m = Math.round((((e.clientY - offset - r.top) / HOUR_PX) * 60) / 15) * 15;
+  return Math.max(0, Math.min(23 * 60 + 45, m));
+};
+
+/** Week (7 columns) or day (1 column) grid. Click an empty slot to plan a callback there; drag a callback to move it. */
+function WeekView({
+  days,
+  byDay,
+  today,
+  onOpen,
+  onOpenDay,
+  onSlot,
+  onMove,
+}: {
+  days: DateStr[];
+  byDay: Map<DateStr, CalendarItem[]>;
+  today: DateStr;
+  onOpen: (i: CalendarItem) => void;
+  onOpenDay: (d: DateStr) => void;
+  onSlot: (d: DateStr, min: number) => void;
+  onMove: (i: CalendarItem, d: DateStr, min: number) => void;
+}) {
+  const from = days[0];
   const scroller = useRef<HTMLDivElement>(null);
+  const drag = useRef<{ item: CalendarItem; offset: number } | null>(null);
+  const [ghost, setGhost] = useState<{ day: DateStr; min: number; drop: boolean } | null>(null);
+  const startDrag = (item: CalendarItem, e: React.DragEvent<HTMLButtonElement>) => {
+    drag.current = { item, offset: e.clientY - e.currentTarget.getBoundingClientRect().top };
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/plain', item.lead_name);
+  };
   useEffect(() => {
     if (scroller.current) scroller.current.scrollTop = DAY_START * HOUR_PX - 12;
   }, [from]);
@@ -359,7 +417,7 @@ function WeekView({ date, byDay, today, onOpen, onOpenDay }: { date: DateStr; by
   }, []);
   const hasAllDay = days.some((d) => (byDay.get(d) ?? []).some((i) => i.all_day));
   return (
-    <div className="cal-weekview">
+    <div className={`cal-weekview ${days.length === 1 ? 'is-day' : ''}`}>
       <div className="cal-wk-head">
         <div className="cal-wk-gutter" />
         {days.map((d) => (
@@ -390,17 +448,52 @@ function WeekView({ date, byDay, today, onOpen, onOpenDay }: { date: DateStr; by
             ))}
           </div>
           {days.map((d) => (
-            <div key={d} className={`cal-wk-col ${weekday(d) >= 5 ? 'is-weekend' : ''} ${d === today ? 'is-today' : ''}`}>
+            <div
+              key={d}
+              className={`cal-wk-col ${weekday(d) >= 5 ? 'is-weekend' : ''} ${d === today ? 'is-today' : ''}`}
+              onClick={(e) => {
+                if ((e.target as HTMLElement).closest('.cal-item')) return;
+                onSlot(d, Math.floor(slotAt(e, e.currentTarget, 7) / 15) * 15);
+              }}
+              onMouseMove={(e) => {
+                if (drag.current) return;
+                if ((e.target as HTMLElement).closest('.cal-item')) return setGhost(null);
+                const m = Math.floor(slotAt(e, e.currentTarget, 7) / 15) * 15;
+                if (!ghost || ghost.day !== d || ghost.min !== m) setGhost({ day: d, min: m, drop: false });
+              }}
+              onMouseLeave={() => !drag.current && setGhost(null)}
+              onDragOver={(e) => {
+                if (!drag.current) return;
+                e.preventDefault();
+                e.dataTransfer.dropEffect = 'move';
+                const m = slotAt(e, e.currentTarget, drag.current.offset);
+                if (!ghost || ghost.day !== d || ghost.min !== m) setGhost({ day: d, min: m, drop: true });
+              }}
+              onDrop={(e) => {
+                if (!drag.current) return;
+                e.preventDefault();
+                const { item, offset } = drag.current;
+                drag.current = null;
+                setGhost(null);
+                onMove(item, d, slotAt(e, e.currentTarget, offset));
+              }}
+            >
               {Array.from({ length: 24 }, (_, h) => (
                 <div key={h} className={`cal-wk-line ${h < DAY_START || h >= DAY_END ? 'is-off' : ''}`} style={{ top: h * HOUR_PX }} />
               ))}
               {d === today && <div className="cal-now" style={{ top: (nowMin / 60) * HOUR_PX }} aria-hidden="true" />}
+              {ghost?.day === d && (
+                <div className={`cal-slot-ghost ${ghost.drop ? 'is-drop' : ''}`} style={{ top: (ghost.min / 60) * HOUR_PX, height: HOUR_PX / 4 }} aria-hidden="true">
+                  {ghost.drop ? `Move to ${fmtHm(ghost.min)}` : `+ ${fmtHm(ghost.min)}`}
+                </div>
+              )}
               {layout((byDay.get(d) ?? []).filter((i) => !i.all_day)).map(({ item, top, col, cols }) => (
                 <Chip
                   key={itemKey(item)}
                   item={item}
                   onOpen={onOpen}
                   compact
+                  onDragStart={canMove(item) ? startDrag : undefined}
                   style={{ position: 'absolute', top: (top / 60) * HOUR_PX, height: HOUR_PX / 2 - 2, left: `calc(${(col / cols) * 100}% + 2px)`, width: `calc(${100 / cols}% - 4px)` }}
                 />
               ))}
@@ -524,7 +617,15 @@ function ItemDrawer({
               Open lead
             </button>
           </div>
-          {item.kind === 'callback' && <p className="cal-note">Callbacks are planned in the ContactPad; the calendar does not move them.</p>}
+          {item.kind === 'callback' && item.status !== 'done' && (
+            <div className="cal-sched">
+              <ScheduleButton
+                lead={{ lead_name: item.lead_name, lead_key: item.lead_key, hubspot_record_id: item.hubspot_record_id, last_note: item.title || null, planned_at: item.at }}
+                onOpen={onClose}
+              />
+              <p className="cal-note">Move or cancel the callback here, or drag it in the week or day view.</p>
+            </div>
+          )}
           {isDeal && <p className="cal-note">Change deal dates in the deal editor.</p>}
         </div>
       )}
@@ -636,10 +737,11 @@ export function CalendarPage() {
   const [params, setParams] = useSearchParams();
   const today = amsDate();
   const rawView = params.get('view');
-  const view: View = rawView === 'week' || rawView === 'agenda' ? rawView : 'month';
+  const view: View = rawView === 'week' || rawView === 'day' || rawView === 'agenda' ? rawView : 'month';
   const date = isDay(params.get('date')) ? (params.get('date') as string) : today;
   // On phones the week grid falls back to the agenda.
   const shownView: View = narrow && view === 'week' ? 'agenda' : view;
+  const schedule = useSchedule();
   const visible = rangeOf(shownView, date);
 
   const go = useCallback(
@@ -676,7 +778,7 @@ export function CalendarPage() {
     return () => {
       alive = false;
     };
-  }, [fetchFrom, fetchTo, tick]);
+  }, [fetchFrom, fetchTo, tick, schedule.version]);
   useEffect(() => {
     const t = setInterval(() => document.visibilityState === 'visible' && reload(), REFRESH_MS);
     const onVis = () => document.visibilityState === 'visible' && reload();
@@ -781,6 +883,11 @@ export function CalendarPage() {
   useEffect(() => setSelected(date), [date]);
 
   const [panel, setPanel] = useState<Panel>(null);
+  const [moving, setMoving] = useState<{ item: CalendarItem; day: DateStr; min: number } | null>(null);
+  const onMove = (item: CalendarItem, d: DateStr, min: number) => {
+    if (amsDate(new Date(item.at)) === d && amsMinutes(new Date(item.at)) === min) return;
+    setMoving({ item, day: d, min });
+  };
 
   // ←/→ move, T jumps to today (not while typing, or with a drawer open).
   useEffect(() => {
@@ -799,8 +906,14 @@ export function CalendarPage() {
   }, [panel, go, shownView, date, today]);
 
   const title =
-    shownView === 'month' ? fmtMonthTitle(date) : shownView === 'week' ? fmtRange(visible.from, visible.to) : `Next 30 days from ${fmtDayShort(date)}`;
-  const emptyText = shownView === 'week' ? 'Nothing planned this week' : shownView === 'month' ? 'Nothing planned this month' : 'Nothing planned in these 30 days';
+    shownView === 'month'
+      ? fmtMonthTitle(date)
+      : shownView === 'week'
+        ? fmtRange(visible.from, visible.to)
+        : shownView === 'day'
+          ? `${fmtDayLong(date)} ${date.slice(0, 4)}`
+          : `Next 30 days from ${fmtDayShort(date)}`;
+  const emptyText = shownView === 'day' ? 'Nothing planned this day' : shownView === 'week' ? 'Nothing planned this week' : shownView === 'month' ? 'Nothing planned this month' : 'Nothing planned in these 30 days';
   const openItem = (item: CalendarItem, fromDay?: DateStr) => setPanel({ type: 'item', item, fromDay });
 
   const onSegKey = (e: ReactKeyboardEvent) => {
@@ -854,7 +967,10 @@ export function CalendarPage() {
           <span className="sr-only">Go to date</span>
           <input type="date" value={date} onChange={(e) => isDay(e.target.value) && go({ date: e.target.value })} />
         </label>
-        {narrow && view === 'week' && <span className="muted small">Week view shows as a list on small screens.</span>}
+        {narrow && view === 'week' && <span className="muted small">Week view shows as a list on small screens; Day view shows the hours.</span>}
+        <button type="button" className="btn btn-small cal-plan-btn" onClick={() => schedule.open(null, shownView === 'day' && date > today ? { at: atInstant(date, 600) } : undefined)}>
+          📅 Plan a callback
+        </button>
       </div>
 
       <div className="cal-summary" aria-label="In this view">
@@ -904,11 +1020,22 @@ export function CalendarPage() {
               onOpenDay={(d) => setPanel({ type: 'day', day: d })}
             />
           )}
-          {shownView === 'week' && <WeekView date={date} byDay={byDay} today={today} onOpen={(i) => openItem(i)} onOpenDay={(d) => setPanel({ type: 'day', day: d })} />}
+          {(shownView === 'week' || shownView === 'day') && (
+            <WeekView
+              days={shownView === 'day' ? [date] : daysBetween(startOfWeek(date), addDays(startOfWeek(date), 6))}
+              byDay={byDay}
+              today={today}
+              onOpen={(i) => openItem(i)}
+              onOpenDay={(d) => (shownView === 'day' ? setPanel({ type: 'day', day: d }) : go({ view: 'day', date: d }))}
+              onSlot={(d, min) => schedule.open(null, { at: atInstant(d, min) })}
+              onMove={onMove}
+            />
+          )}
           {shownView === 'agenda' && <AgendaView from={date} byDay={byDay} onOpen={(i) => openItem(i)} today={today} />}
         </div>
       )}
 
+      {moving && <MoveDialog move={moving} onDone={() => setMoving(null)} />}
       {panel?.type === 'day' && <DayDrawer day={panel.day} items={byDay.get(panel.day) ?? []} onClose={() => setPanel(null)} onOpen={(i) => openItem(i, panel.day)} />}
       {panel?.type === 'item' && (
         <ItemDrawer
@@ -933,5 +1060,37 @@ export function CalendarPage() {
       {panel?.type === 'sale' && <SaleOpener item={panel.item} onClose={() => setPanel(null)} onChanged={reload} />}
       {panel?.type === 'lead' && <LeadDrawerByKey leadKey={panel.item.lead_key} name={panel.item.lead_name} onClose={() => setPanel(null)} onChanged={reload} />}
     </div>
+  );
+}
+
+/** Drag-to-move confirmation: keeps the callback's type and note. */
+function MoveDialog({ move, onDone }: { move: { item: CalendarItem; day: DateStr; min: number }; onDone: () => void }) {
+  const { planOf, save, upcoming } = useSchedule();
+  const { item, day, min } = move;
+  const plan = planOf(item.lead_key);
+  const type = plan?.type ?? 'generic_callback';
+  const at = atInstant(day, min);
+  const clashes = overlapsWith(daySlots(upcoming, day, item.lead_key), min, min + typeMinutes(type));
+  return (
+    <ConfirmDialog
+      title="Move callback?"
+      confirmLabel={clashes.length ? 'Move anyway' : 'Move callback'}
+      tone="primary"
+      onCancel={onDone}
+      onConfirm={async () => {
+        if (at.getTime() <= Date.now()) throw new Error('That time has passed: drop it on a time in the future.');
+        await save({ lead_name: item.lead_name, lead_key: item.lead_key, hubspot_record_id: item.hubspot_record_id }, at, type, plan?.note ?? (item.title || null));
+        onDone();
+      }}
+    >
+      <p>
+        Move the callback for <strong>{item.lead_name}</strong> from {fmtPlan(item.at)} to <strong>{fmtPlan(at)}</strong>?
+      </p>
+      {clashes.map((c) => (
+        <p key={c.lead_key} className="sched-warn-line">
+          ⚠ Overlaps with {c.lead_name} ({fmtHm(c.start)}–{fmtHm(c.end)})
+        </p>
+      ))}
+    </ConfirmDialog>
   );
 }

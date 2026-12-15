@@ -11,7 +11,9 @@ export function ConfirmDialog({
   confirmLabel,
   onConfirm,
   onCancel,
+  tone = 'danger',
 }: {
+  tone?: 'danger' | 'primary';
   title: string;
   children?: ReactNode;
   confirmLabel: string;
@@ -81,7 +83,7 @@ export function ConfirmDialog({
           <button ref={cancelRef} type="button" className="btn" onClick={onCancel} disabled={busy}>
             Cancel
           </button>
-          <button type="button" className="btn btn-danger-solid" onClick={() => void confirm()} disabled={busy}>
+          <button type="button" className={`btn ${tone === 'primary' ? 'btn-primary' : 'btn-danger-solid'}`} onClick={() => void confirm()} disabled={busy}>
             {busy ? 'Working…' : confirmLabel}
           </button>
         </div>

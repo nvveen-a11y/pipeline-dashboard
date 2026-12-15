@@ -17,6 +17,7 @@ import { isPriority, OPP_STAGE_LABEL, outcomeLabel, PRIORITIES, QUICK_LISTS, STA
 import { PriorityBoard } from '../components/PriorityBoard';
 import { PriorityHelp, PriorityPill } from '../components/Priority';
 import { LeadDrawer } from '../components/LeadDrawer';
+import { ScheduleButton } from '../lib/schedule';
 import { BrandChip, Card, Empty, ErrorBox, LeadLinks, Loading, Pagination, ScorePill, StageBadge } from '../components/ui';
 import { useFilters } from '../lib/filters';
 import { fmtDateTime, fmtEur, fmtInt } from '../lib/format';
@@ -472,7 +473,13 @@ export function PipelinePage() {
                         )}
                       </td>
                       <td className="cell-contact">
+                        <div className="contact-with-plan">
                         <LeadLinks hubspotId={r.hubspot_record_id} website={null} name={r.name} phone={r.phone} compact />
+                        <ScheduleButton
+                          variant="icon"
+                          lead={{ lead_name: r.name, lead_key: r.lead_key, hubspot_record_id: r.hubspot_record_id, last_note: r.last_note ?? r.last_outcome_text ?? null, planned_at: r.stage === 'won' ? null : r.next_follow_up_at }}
+                        />
+                        </div>
                       </td>
                       <td>
                         <BrandChip brand={r.brand} />

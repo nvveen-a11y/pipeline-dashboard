@@ -1,6 +1,6 @@
 /** Types mirroring the Supabase schema. The schema is owned elsewhere: do not change it here. */
 
-export type EventKind = 'call_start' | 'call_end' | 'outcome' | 'opportunity' | 'sale';
+export type EventKind = 'call_start' | 'call_end' | 'outcome' | 'opportunity' | 'sale' | 'plan';
 
 export type Outcome =
   | 'voicemail'
@@ -970,3 +970,35 @@ export interface MailQueue {
 }
 
 export type MailKind = 'callback' | 'sale' | 'other';
+
+// ---- Schedule a callback (Update 18) ----------------------------------------------------
+
+export type FollowUpType = 'generic_callback' | 'personal_callback';
+
+/** get_upcoming(p_days): one item per lead, the earliest due callback or deal next step. */
+export interface UpcomingItem {
+  key: string;
+  lead_name: string;
+  lead_key: string;
+  kind: 'callback' | 'next_step';
+  due_at: string;
+  overdue: boolean;
+  note: string | null;
+  phone: string | null;
+  brand: string | null;
+  hubspot_record_id: string | null;
+  potential_eur: number | null;
+  outcome: string | null;
+  important_note: string | null;
+  important_at: string | null;
+}
+
+/** Lead search result for planning from the calendar. */
+export interface LeadPick {
+  name: string;
+  lead_key: string;
+  hubspot_record_id: string | null;
+  last_note: string | null;
+  last_outcome_text: string | null;
+  brand: string | null;
+}
