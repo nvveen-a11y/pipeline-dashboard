@@ -1,7 +1,8 @@
 import { Fragment, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Bar, BarChart, CartesianGrid, ComposedChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { errorMessage, fetchCommissionShare, fetchPerformanceReport } from '../data/api';
+import { errorMessage, fetchCommissionShare, fetchEmailsPerMonth, fetchEmailsSentOn, fetchPerformanceReport } from '../data/api';
+import { useAsync } from '../lib/useAsync';
 import type { CommissionReportError, CommissionShareState, PerfDay, PerfMonth, PerfMonthDay, PerformanceReport } from '../data/types';
 import { OPP_STAGE_LABEL, WORK_CATEGORIES } from '../data/types';
 import { Empty, Loading, Progress } from '../components/ui';
@@ -92,6 +93,18 @@ export function PerformanceView({
   const [error, setError] = useState<string | null>(null);
   const [denied, setDenied] = useState<CommissionReportError | null>(null);
   useLightPrint();
+  // Emails sent: per month for everyone (get_shared_todos), per day only for the signed-in owner.
+  // Only once the report opened, so a wrong password is never tried twice (lockout counts).
+  const opened = !!report;
+  const monthMails = useAsync(
+    () => (opened ? fetchEmailsPerMonth(password).catch(() => null) : Promise.resolve(null)),
+    [password, opened],
+  );
+  const reportDay = report?.day?.day ?? null;
+  const dayMails = useAsync(
+    () => (owner && reportDay ? fetchEmailsSentOn(reportDay).catch(() => null) : Promise.resolve(null)),
+    [owner, reportDay],
+  );
 
   useEffect(() => {
     let alive = true;
@@ -219,9 +232,9 @@ export function PerformanceView({
       ) : !report ? (
         <Loading lines={10} label={`Loading ${label}`} />
       ) : ym && report.month ? (
-        <MonthView m={report.month} onOpenDay={(d) => go(`/performance/${d}`)} />
+        <MonthView m={report.month} emails={monthMails.data?.get(report.month.month.slice(0, 10)) ?? (monthMails.data ? 0 : null)} onOpenDay={(d) => go(`/performance/${d}`)} />
       ) : report.day ? (
-        <DayView d={report.day} />
+        <DayView d={report.day} emails={dayMails.data ?? null} />
       ) : (
         <Empty>Nothing to show.</Empty>
       )}
@@ -277,7 +290,7 @@ function OwnerShare() {
 
 // ---- Day ---------------------------------------------------------------------------------------
 
-function DayView({ d }: { d: PerfDay }) {
+function DayView({ d, emails }: { d: PerfDay; emails: number | null }) {
   const ch = useChartColors();
   const n = d.numbers;
   const g = d.goals;
@@ -292,6 +305,7 @@ function DayView({ d }: { d: PerfDay }) {
     { key: 'sales', label: 'Sales', value: sales, display: fmtInt(sales), goal: goal(g?.sales), fmt: fmtInt },
     { key: 'com', label: 'Commission', value: commission, display: fmtEur(commission), goal: goal(g?.commission_eur), fmt: (v) => fmtEur(v) },
     { key: 'talk', label: 'Talk time', value: n.talk_seconds, display: fmtHMM(n.talk_seconds), goal: null, fmt: fmtHMM },
+    ...(emails != null ? [{ key: 'mails', label: 'Emails sent', value: emails, display: fmtInt(emails), goal: null, fmt: fmtInt }] : []),
   ];
   const hours = useMemo(() => {
     const by = new Map(d.hours.map((h) => [h.hour, h.calls]));
@@ -478,7 +492,7 @@ function sumDays(days: PerfMonthDay[]) {
   );
 }
 
-function MonthView({ m, onOpenDay }: { m: PerfMonth; onOpenDay: (day: string) => void }) {
+function MonthView({ m, emails, onOpenDay }: { m: PerfMonth; emails: number | null; onOpenDay: (day: string) => void }) {
   const ch = useChartColors();
   const a = m.averages;
   const t = m.totals;
@@ -519,6 +533,7 @@ function MonthView({ m, onOpenDay }: { m: PerfMonth; onOpenDay: (day: string) =>
             ['Conversations', fmtInt(t.conversations)],
             ['Opportunities', fmtInt(t.opportunities)],
             ['Sales', fmtInt(t.sales)],
+            ...(emails != null ? [['Emails sent', fmtInt(emails)]] : []),
             ['Commission', fmtEur(t.commission_eur)],
             ['Other work', `${fmtInt(t.work_items)} · ${fmtMinutes(t.work_minutes)}`],
           ].map(([k, v]) => (

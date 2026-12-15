@@ -1010,3 +1010,15 @@ export interface MyProfile {
   must_change_password: boolean;
   email: string | null;
 }
+
+// ---- Emails sent per lead (Update 20) ------------------------------------------------------
+
+/** v_lead_mails: one row per lead that got at least one email. Leads without a row have 0. */
+export interface LeadMails {
+  lead_key: string;
+  mails_sent: number;
+  last_mail_at: string | null;
+  from_call_notes: number;
+  from_mail_list: number;
+  from_mailbox: number;
+}

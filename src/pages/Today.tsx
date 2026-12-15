@@ -53,6 +53,7 @@ import {
 } from '../lib/time';
 import { useAsync } from '../lib/useAsync';
 import { TourNudge } from '../components/TourNudge';
+import { ContactCount } from '../lib/leadMails';
 
 function reasonFor(item: CallNextItem): string {
   if (item.kind === 'next_step') {
@@ -67,10 +68,7 @@ function reasonFor(item: CallNextItem): string {
     case 'new':
       return l.angle || l.label || 'New lead, not called yet';
     case 'attempted':
-      return `${l.attempts} ${l.attempts === 1 ? 'attempt' : 'attempts'}, last: ${outcomeLabel(
-        l.last_outcome,
-        l.last_outcome_text,
-      ).toLowerCase()}`;
+      return `Last: ${outcomeLabel(l.last_outcome, l.last_outcome_text).toLowerCase()}`;
   }
 }
 
@@ -128,7 +126,15 @@ function CallNext({ onOpen, onOpenDeal }: { onOpen: (l: PipelineRow) => void; on
                   {item.kind === 'due' && <span className="pill pill-warn">Due</span>}
                   <ScorePill score={item.lead.effective_score10 ?? item.lead.score10} mine={item.lead.my_score10 != null} batchScore={item.lead.score10} />
                 </div>
-                <div className="call-reason">{reasonFor(item)}</div>
+                <div className="call-reason">
+                  {item.kind === 'attempted' && (
+                    <>
+                      <ContactCount leadKey={item.lead.lead_key} attempts={item.lead.attempts} />
+                      {' · '}
+                    </>
+                  )}
+                  {reasonFor(item)}
+                </div>
                 <div className="call-foot">
                   <span className="muted">{displayBrand(item.lead.brand) ?? 'No brand'}</span>
                   <LeadLinks hubspotId={item.lead.hubspot_record_id} website={item.lead.website} name={item.lead.name} phone={item.lead.phone} />

@@ -1,6 +1,7 @@
 import { GapMark, useGaps } from '../lib/gaps';
 import { AttentionFlag, useAttention } from '../lib/attention';
 import { ImportantMark, useImportant } from '../lib/important';
+import { contactTitle, MailsCell, useLeadMails } from '../lib/leadMails';
 import { KeyboardEvent, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
@@ -10,6 +11,7 @@ import {
   fetchPriorityCounts,
   fetchQuickListCounts,
   fetchStageSummary,
+  KeyFilter,
   PipelineSortKey,
 } from '../data/api';
 import type { PipelineRow, Priority, QuickList, Stage } from '../data/types';
@@ -31,6 +33,7 @@ const COLUMNS: { key: PipelineSortKey; label: string; num?: boolean; defaultAsc:
   { key: 'effective_score10', label: 'Score', num: true, defaultAsc: false },
   { key: 'opportunity_commission_eur', label: 'Potential', num: true, defaultAsc: false },
   { key: 'attempts', label: 'Attempts', num: true, defaultAsc: false },
+  { key: 'mails_sent', label: 'Emails', num: true, defaultAsc: false },
   { key: 'last_outcome', label: 'Last outcome', defaultAsc: true },
   { key: 'next_due_at', label: 'Next follow-up', defaultAsc: true },
   { key: 'last_activity_at', label: 'Last activity', defaultAsc: false },
@@ -114,15 +117,30 @@ export function PipelinePage() {
   // "↻ Needs follow-up" filter (?filter=needs-follow-up): spoken-to leads with no follow-up left.
   const { keys: gapKeys, loaded: gapsLoaded } = useGaps();
   const gapOnly = params.get('filter') === 'needs-follow-up';
+  // "✉ Mailed" / "Not mailed yet" (?mail=yes|no): leads with or without an email sent.
+  const { map: mailMap, keys: mailedKeys, loaded: mailsLoaded, version: mailsVersion } = useLeadMails();
+  const mailParam = params.get('mail');
+  const mailFilter = mailParam === 'yes' || mailParam === 'no' ? mailParam : null;
   const keySets = [
     impOnly ? new Set(importantMap.keys()) : null,
     attOnly ? new Set(attentionMap.keys()) : null,
     gapOnly ? gapKeys : null,
+    mailFilter === 'yes' ? mailedKeys : null,
   ].filter(Boolean) as Set<string>[];
-  const impKeysStr = keySets.length
-    ? [...keySets[0]].filter((k) => keySets.every((s) => s.has(k))).sort().join('\n')
+  let incl: string[] | null = keySets.length ? [...keySets[0]].filter((k) => keySets.every((s) => s.has(k))) : null;
+  if (incl && mailFilter === 'no') incl = incl.filter((k) => !mailedKeys.has(k));
+  const leadKeys: KeyFilter | null = incl
+    ? incl.sort()
+    : mailFilter === 'no'
+    ? { not: [...mailedKeys].sort() }
     : null;
-  const leadKeys = impKeysStr === null ? null : impKeysStr ? impKeysStr.split('\n') : [];
+  const impKeysStr = leadKeys === null ? null : JSON.stringify(leadKeys);
+  const toggleMail = (v: 'yes' | 'no') => {
+    const next = new URLSearchParams(params);
+    if (mailFilter === v) next.delete('mail');
+    else next.set('mail', v);
+    setParams(next);
+  };
   const toggleAttention = () => {
     const next = new URLSearchParams(params);
     if (attOnly) next.delete('att');
@@ -157,8 +175,8 @@ export function PipelinePage() {
     () =>
       view === 'board'
         ? Promise.resolve(null)
-        : fetchPipelinePage({ brand, stage, list, priorities, leadKeys, search, sort, ascending, page }),
-    [brand, stage, list, search, sort, ascending, page, pKey, view, impKeysStr],
+        : fetchPipelinePage({ brand, stage, list, priorities, leadKeys, mails: mailMap, search, sort, ascending, page }),
+    [brand, stage, list, search, sort, ascending, page, pKey, view, impKeysStr, sort === 'mails_sent' ? mailsVersion : ''],
     { live: true },
   );
 
@@ -242,6 +260,24 @@ export function PipelinePage() {
           title="Leads you spoke to (callback booked or a deal) that have no follow-up left"
         >
           <span aria-hidden="true">↻</span> Needs follow-up <span className="chip-count num">{gapsLoaded ? fmtInt(gapKeys.size) : '…'}</span>
+        </button>
+        <button
+          type="button"
+          className={`chip mail-chip ${mailFilter === 'yes' ? 'on' : ''}`}
+          aria-pressed={mailFilter === 'yes'}
+          onClick={() => toggleMail('yes')}
+          title="Leads you sent at least one email"
+        >
+          <span aria-hidden="true">✉</span> Mailed <span className="chip-count num">{mailsLoaded ? fmtInt(mailedKeys.size) : '…'}</span>
+        </button>
+        <button
+          type="button"
+          className={`chip mail-chip ${mailFilter === 'no' ? 'on' : ''}`}
+          aria-pressed={mailFilter === 'no'}
+          onClick={() => toggleMail('no')}
+          title="Leads that have not had an email yet"
+        >
+          Not mailed yet
         </button>
       </div>
       {counts.error && <ErrorBox message={counts.error} onRetry={counts.reload} />}
@@ -394,6 +430,10 @@ export function PipelinePage() {
               ? 'Nobody needs a follow-up: every lead you spoke to has a callback or next step.'
               : attOnly && !search && !attentionMap.size
               ? 'No leads flagged ⚑. Flag a lead in the HubSpot card, or with ⚑ Needs attention in the lead details.'
+              : mailFilter === 'yes' && !search && mailsLoaded && !mailedKeys.size
+              ? 'No emails sent yet: a lead shows up here once a call note says a mail went out, or a mail on your list is ticked off.'
+              : mailFilter === 'no' && gapOnly && !search
+              ? 'Every lead that needs a follow-up already had an email.'
               : impOnly && !search && !importantMap.size
               ? 'No leads with an open important note. Flag a note with "!" in the HubSpot card to see it here.'
               : search
@@ -506,7 +546,10 @@ export function PipelinePage() {
                           <span className="muted">–</span>
                         )}
                       </td>
-                      <td className="num">{fmtInt(r.attempts)}</td>
+                      <td className="num" title={contactTitle(r.attempts, mailMap.get(r.lead_key) ?? null)}>{fmtInt(r.attempts)}</td>
+                      <td className="num">
+                        <MailsCell leadKey={r.lead_key} />
+                      </td>
                       <td>
                         {r.last_outcome || r.last_outcome_text ? outcomeLabel(r.last_outcome, r.last_outcome_text) : <span className="muted">–</span>}
                         {r.stage === 'lost' && r.last_reason_text && <div className="cell-sub">{r.last_reason_text}</div>}

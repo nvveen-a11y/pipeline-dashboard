@@ -18,6 +18,7 @@ import { ThemeProvider } from './lib/theme';
 import { ImportantProvider } from './lib/important';
 import { AttentionProvider } from './lib/attention';
 import { GapsProvider } from './lib/gaps';
+import { LeadMailsProvider } from './lib/leadMails';
 import { MailsProvider } from './lib/mails';
 import { ScheduleProvider } from './lib/schedule';
 import { AccountProvider, useAccount } from './lib/account';
@@ -59,6 +60,7 @@ function Shell() {
       <BriefingProvider>
       <AttentionProvider>
       <GapsProvider>
+      <LeadMailsProvider>
       <MailsProvider>
       <ScheduleProvider>
       <ImportantProvider onOpenLead={(key, name) => setNoteLead({ key, name })}>
@@ -92,6 +94,7 @@ function Shell() {
       </ImportantProvider>
       </ScheduleProvider>
       </MailsProvider>
+      </LeadMailsProvider>
       </GapsProvider>
       </AttentionProvider>
       </BriefingProvider>

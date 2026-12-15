@@ -5,7 +5,10 @@ import { fmtDateTime, fmtDuration, fmtEur } from '../lib/format';
 import { useAsync } from '../lib/useAsync';
 import { Empty, ErrorBox, Loading } from './ui';
 
-const isMail = (e: TimelineEvent) => e.tile?.toLowerCase() === 'mail sent' || /^mail sent/i.test(e.note ?? '');
+/** A call log whose note says a mail went out (the same rule as v_lead_mails). */
+const MAIL_NOTE = [/^\s*mail sent/i, /(^|[^\p{L}\p{N}])(e-?mail|mail)\s+(sent|verstuurd|gestuurd|verzonden)(?![\p{L}\p{N}])/iu];
+export const isMail = (e: Pick<TimelineEvent, 'kind' | 'tile' | 'note'>) =>
+  e.kind === 'outcome' && (e.tile?.toLowerCase() === 'mail sent' || MAIL_NOTE.some((r) => r.test(e.note ?? '')));
 
 type MetaLine = { tier?: string; group?: string; qty?: number; commission_eur?: number };
 
@@ -80,7 +83,11 @@ function TimelineItem({ e }: { e: TimelineEvent }) {
           </span>
         )}
         {e.kind === 'plan' && <span className="pill pill-muted tl-plan-type">{e.outcome === 'personal_callback' ? 'Personal callback · 30 min' : 'General callback · 15 min'}</span>}
-        {isMail(e) && <span className="pill pill-mid">Mail sent</span>}
+        {isMail(e) && !e.voided_at && (
+          <span className="pill pill-mid tl-mail" title="An email went out with this call">
+            <span aria-hidden="true">✉ </span>Mail sent
+          </span>
+        )}
         <time className="muted num" dateTime={e.occurred_at}>
           {fmtDateTime(e.occurred_at)}
         </time>

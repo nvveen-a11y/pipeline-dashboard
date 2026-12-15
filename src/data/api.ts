@@ -35,6 +35,7 @@ import type { PerfDay, PerfMonth, PerfMonthDay, PerformanceReport } from './type
 import type { MailItem, MailQueue } from './types';
 import type { FollowUpType, LeadPick, UpcomingItem } from './types';
 import type { MyProfile } from './types';
+import type { LeadMails } from './types';
 import type { CommissionMonth, CommissionReport, CommissionReportError, CommissionShareState, CommissionStatus } from './types';
 import { addDays, amsDate, DateRange, rangeInstants, startOfDayInstant, startOfWeek } from '../lib/time';
 
@@ -270,10 +271,16 @@ export interface StageSummary {
  * "Important note" filter: only these lead keys (null = no filter). An empty list
  * matches nothing.
  */
-type KeyFilterable = { in(c: string, v: string[]): unknown };
-function withKeys<T>(q: T, keys: string[] | null | undefined): T {
+/** Only these lead keys, or (`{ not }`) every lead except these. */
+export type KeyFilter = string[] | { not: string[] };
+type KeyFilterable = { in(c: string, v: string[]): unknown; not(c: string, op: string, v: string): unknown };
+/** A PostgREST in-list value, quoted so names with commas, brackets or accents are safe. */
+const pgList = (keys: string[]) => `(${keys.map((k) => `"${k.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`).join(',')})`;
+function withKeys<T>(q: T, keys: KeyFilter | null | undefined): T {
   if (!keys) return q;
-  return (q as unknown as KeyFilterable).in('lead_key', keys.length ? keys : ['\u0000none']) as T;
+  const f = q as unknown as KeyFilterable;
+  if (!Array.isArray(keys)) return (keys.not.length ? f.not('lead_key', 'in', pgList(keys.not)) : q) as T;
+  return f.in('lead_key', keys.length ? keys : ['\u0000none']) as T;
 }
 
 /**
@@ -290,7 +297,7 @@ function withStage<T>(q: T, stage: Stage | null): T {
   return f.eq('stage', stage) as T;
 }
 
-export async function fetchStageSummary(brand: string | null, leadKeys: string[] | null = null): Promise<StageSummary> {
+export async function fetchStageSummary(brand: string | null, leadKeys: KeyFilter | null = null): Promise<StageSummary> {
   const countFor = async (stage: Stage | null) => {
     let q = supabase.from('v_pipeline').select('lead_key', { count: 'exact', head: true });
     q = withStage(q, stage);
@@ -330,6 +337,7 @@ export type PipelineSortKey =
   | 'effective_score10'
   | 'opportunity_commission_eur'
   | 'attempts'
+  | 'mails_sent'
   | 'last_outcome'
   | 'next_follow_up_at'
   | 'last_activity_at'
@@ -342,7 +350,9 @@ export interface PipelineQuery {
   /** Priority chips (multi-select); empty = all. */
   priorities: Priority[];
   /** "Important note" filter: only these leads (null = off). */
-  leadKeys?: string[] | null;
+  leadKeys?: KeyFilter | null;
+  /** Emails per lead, needed to sort on "mails_sent" (not a column of v_priority). */
+  mails?: Map<string, LeadMails>;
   search: string;
   /** null = the quick list's own order (or last activity, newest first). */
   sort: PipelineSortKey | null;
@@ -472,6 +482,15 @@ export async function fetchPipelinePage(p: PipelineQuery): Promise<{ rows: Pipel
     return { rows: all.slice(p.page * PAGE_SIZE, (p.page + 1) * PAGE_SIZE), total: all.length };
   }
 
+  // Emails are counted in v_lead_mails, not in v_priority: fetch the matches whole and sort here.
+  if (p.sort === 'mails_sent') {
+    const all = await fetchAll<PipelineRow>((from, to) => build().order('name').range(from, to));
+    const n = (r: PipelineRow) => p.mails?.get(r.lead_key)?.mails_sent ?? 0;
+    const dir = p.ascending ? 1 : -1;
+    all.sort((a, b) => (n(a) - n(b)) * dir || a.name.localeCompare(b.name));
+    return { rows: all.slice(p.page * PAGE_SIZE, (p.page + 1) * PAGE_SIZE), total: all.length };
+  }
+
   let q = build();
   if (p.sort) {
     q = q.order(p.sort, { ascending: p.ascending, nullsFirst: false });
@@ -490,7 +509,7 @@ export async function fetchQuickListCounts(
   brand: string | null,
   search: string,
   priorities: Priority[] = [],
-  leadKeys: string[] | null = null,
+  leadKeys: KeyFilter | null = null,
 ): Promise<Record<QuickList | 'all', number>> {
   const m = listMoments();
   const keys: (QuickList | null)[] = [null, 'hot', 'money', 'due', 'cold', 'picks'];
@@ -536,7 +555,7 @@ export async function fetchMoneySummary(
   brand: string | null,
   search = '',
   priorities: Priority[] = [],
-  leadKeys: string[] | null = null,
+  leadKeys: KeyFilter | null = null,
 ): Promise<MoneySummary> {
   const m = listMoments();
   const rows = await fetchAll<{ opportunity_commission_eur: number | null; opportunity_weighted_eur: number | null }>(
@@ -814,7 +833,7 @@ export async function fetchPriorityCounts(
   brand: string | null,
   search = '',
   list: QuickList | null = null,
-  leadKeys: string[] | null = null,
+  leadKeys: KeyFilter | null = null,
 ): Promise<PriorityCounts> {
   const m = listMoments();
   const rows = await fetchAll<{ priority: Priority | null }>((from, to) => {
@@ -837,7 +856,7 @@ export async function fetchPriorityBoard(
   list: QuickList | null,
   priorities: Priority[],
   perColumn = 30,
-  leadKeys: string[] | null = null,
+  leadKeys: KeyFilter | null = null,
 ): Promise<Record<Priority, PriorityRow[]>> {
   const m = listMoments();
   const keys = (priorities.length ? priorities : PRIORITIES.map((p) => p.key)) as Priority[];
@@ -1494,12 +1513,6 @@ export async function setMail(
 }
 
 /** Mails ticked off on an Amsterdam day. */
-export async function fetchMailsSentOn(day: string): Promise<number> {
-  const { fromIso, toIso } = rangeInstants({ from: day, to: day });
-  const res = await supabase.from('mail_queue').select('id', { count: 'exact', head: true }).gte('sent_at', fromIso).lt('sent_at', toIso);
-  if (res.error) throw new Error(res.error.message);
-  return res.count ?? 0;
-}
 
 // ---- Schedule a callback (Update 18) ----------------------------------------------------
 
@@ -1597,4 +1610,37 @@ export async function countMyEvents(): Promise<number> {
 export function onPasswordRecovery(cb: () => void): () => void {
   const { data } = supabase.auth.onAuthStateChange((event) => event === 'PASSWORD_RECOVERY' && cb());
   return () => data.subscription.unsubscribe();
+}
+
+// ---- Emails sent per lead (Update 20) -------------------------------------------------------
+
+/** v_lead_mails for the signed-in user (row-level security limits the rows). */
+export function fetchLeadMails(): Promise<LeadMails[]> {
+  return fetchAll<LeadMails>((from, to) =>
+    supabase
+      .from('v_lead_mails')
+      .select('lead_key,mails_sent,last_mail_at,from_call_notes,from_mail_list,from_mailbox')
+      .order('lead_key')
+      .range(from, to),
+  );
+}
+
+/**
+ * Emails sent on an Amsterdam day: v_mails_sent has one row per mail moment (call-note
+ * mails, ticked mails and mailbox mails), already de-duplicated within 3 minutes.
+ */
+export async function fetchEmailsSentOn(day: string): Promise<number> {
+  const { fromIso, toIso } = rangeInstants({ from: day, to: day });
+  const res = await supabase.from('v_mails_sent').select('lead_key', { count: 'exact', head: true }).gte('sent_at', fromIso).lt('sent_at', toIso);
+  if (res.error) throw new Error(res.error.message);
+  return res.count ?? 0;
+}
+
+/** Emails per month ('YYYY-MM-01' → n) from get_shared_todos; password null = signed in. */
+export async function fetchEmailsPerMonth(password: string | null): Promise<Map<string, number> | null> {
+  const { data, error } = await supabase.rpc('get_shared_todos', { p_password: password });
+  if (error) throw new Error(error.message);
+  const d = data as { error?: string; mails_sent?: { month: string; mails: number }[] } | null;
+  if (!d || d.error) return null;
+  return new Map((d.mails_sent ?? []).map((m) => [m.month.slice(0, 10), Number(m.mails)]));
 }

@@ -6,12 +6,13 @@ import { ImportantBox, ImportantMark, useImportant } from '../lib/important';
 import { useState } from 'react';
 import { ReadBlock } from './ReadBlock';
 import { PriorityBlock } from './PriorityBlock';
+import { contactTitle, fmtMailDay, useMailsOf } from '../lib/leadMails';
 import { fetchLeadSales, fetchOpportunity } from '../data/api';
 import { SalesList } from './Sales';
 import { RemoveOpportunityDialog } from './OpportunityActions';
 import type { PipelineRow } from '../data/types';
 import { OPP_STAGE_LABEL } from '../data/types';
-import { fmtDate, fmtDateTime, fmtEur } from '../lib/format';
+import { fmtDate, fmtDateTime, fmtEur, fmtInt } from '../lib/format';
 import { useAsync } from '../lib/useAsync';
 import { DealDrawer, lineLabel, lineTotals } from './DealDrawer';
 import { Drawer } from './Drawer';
@@ -106,6 +107,22 @@ function DealBlock({ leadName, onOpen }: { leadName: string; onOpen: () => void 
   );
 }
 
+/** "4 calls · 2 emails · last email 9 Dec". */
+function ContactSummary({ leadKey, attempts }: { leadKey: string; attempts: number | null | undefined }) {
+  const m = useMailsOf(leadKey);
+  const a = Number(attempts ?? 0);
+  const n = m?.mails_sent ?? 0;
+  const parts = [`${fmtInt(a)} ${a === 1 ? 'call' : 'calls'}`, `${fmtInt(n)} ${n === 1 ? 'email' : 'emails'}`];
+  if (n && m?.last_mail_at) parts.push(`last email ${fmtMailDay(m.last_mail_at)}`);
+  return (
+    <p className="drawer-contacts num" title={contactTitle(attempts, m)}>
+      <span aria-hidden="true">📞 </span>
+      {parts[0]} · <span aria-hidden="true">✉ </span>
+      {parts.slice(1).join(' · ')}
+    </p>
+  );
+}
+
 export function LeadDrawer({
   lead,
   onClose,
@@ -156,6 +173,7 @@ export function LeadDrawer({
                 <ScorePill score={lead.effective_score10 ?? lead.score10} mine={lead.my_score10 != null} batchScore={lead.score10} />
                 {lead.label && <span className="pill pill-muted">{lead.label}</span>}
               </div>
+              <ContactSummary leadKey={lead.lead_key} attempts={lead.attempts} />
               <div className="drawer-attention">
                 <AttentionToggle lead={{ lead_name: lead.name, lead_key: lead.lead_key, hubspot_record_id: lead.hubspot_record_id }} />
                 <ScheduleButton

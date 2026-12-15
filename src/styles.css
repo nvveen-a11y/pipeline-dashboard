@@ -921,3 +921,9 @@ button.imp-mark:focus-visible { box-shadow: 0 0 0 3px rgba(240, 68, 56, 0.35); o
 .tour-nudge p { margin: 0; font-size: 14px; color: var(--ink); max-width: 640px; }
 .tour-nudge-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .dp-who { font-weight: 500; font-size: 0.8em; }
+
+/* ---- Update 20: emails sent per lead ---- */
+.contact-count { white-space: nowrap; }
+.drawer-contacts { margin: 6px 0 0; font-size: 0.875rem; color: var(--body); }
+.mail-chip .chip-count { margin-left: 2px; }
+.tl-mail { white-space: nowrap; }

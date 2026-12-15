@@ -6,7 +6,7 @@ import {
   deleteWorkItem,
   errorMessage,
   fetchCalledLeadKeys,
-  fetchMailsSentOn,
+  fetchEmailsSentOn,
   fetchDailyPerformance,
   fetchWorkDays,
   reorderWorkItems,
@@ -20,12 +20,12 @@ import { Card, Empty, ErrorBox, Loading, Progress } from '../components/ui';
 import { fmtDate, fmtEur, fmtInt, fmtLongDate, fmtTime } from '../lib/format';
 import { goalStatus } from '../lib/metrics';
 import { useAccount } from '../lib/account';
+import { useMails } from '../lib/mails';
 import { useChartColors } from '../lib/theme';
 import { useToast } from '../lib/toast';
 import { addDays, amsDate, startOfWeek } from '../lib/time';
 import { useAsync } from '../lib/useAsync';
 import { useGaps } from '../lib/gaps';
-import { useMails } from '../lib/mails';
 
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -104,7 +104,7 @@ function oneLine(s: string): string {
 }
 
 /** The "Copy as text" format. */
-export function performanceText(p: DailyPerformance): string {
+export function performanceText(p: DailyPerformance, emails?: number | null): string {
   const d = p.briefing.done;
   const g = p.goals ?? p.briefing.goals;
   const withGoal = (label: string, v: number, goal: number | null | undefined) =>
@@ -117,6 +117,7 @@ export function performanceText(p: DailyPerformance): string {
       withGoal('Follow-ups', d.follow_ups, g?.follow_ups),
       withGoal('Opportunities', d.opportunities, g?.opportunities),
       withGoal('Sales', d.sales, g?.sales),
+      ...(emails != null ? [`Emails sent ${fmtInt(emails)}`] : []),
     ].join(' · '),
   ];
   const work = p.work.map((w) => {
@@ -142,7 +143,7 @@ export function DailyPage() {
   const days = useAsync(() => fetchWorkDays(addDays(today, -59), today), [today, daysKey], { live: true });
   const { name: accountName } = useAccount();
   const name = accountName || 'Account manager';
-  const [printDays, setPrintDays] = useState<DailyPerformance[] | null>(null);
+  const [printDays, setPrintDays] = useState<(DailyPerformance & { emails_sent?: number | null })[] | null>(null);
   const [weekBusy, setWeekBusy] = useState(false);
   const { show } = useToast();
   const p = q.data && q.data.day === day ? q.data : undefined;
@@ -198,7 +199,12 @@ export function DailyPage() {
     const list = [0, 1, 2, 3, 4].map((i) => addDays(mon, i));
     setWeekBusy(true);
     try {
-      const all = await Promise.all(list.map((d) => fetchDailyPerformance(d)));
+      const all = await Promise.all(
+        list.map(async (d) => {
+          const [perf, emails_sent] = await Promise.all([fetchDailyPerformance(d), fetchEmailsSentOn(d).catch(() => null)]);
+          return { ...perf, emails_sent };
+        }),
+      );
       setPrintDays(all);
       window.setTimeout(() => printNow(`Week report · ${name} · ${list[0]} – ${list[4]}`), 80);
     } catch (e) {
@@ -208,12 +214,16 @@ export function DailyPage() {
     }
   };
 
+  // Emails sent that day: v_mails_sent, one row per mail moment (de-duplicated within 3 minutes).
+  // Refetched as soon as a mail is ticked off on the Mails page or the home card.
+  const { sentToday } = useMails();
+  const emails = useAsync(() => fetchEmailsSentOn(day), [day, day === today ? sentToday : 0], { live: true });
   const [copied, setCopied] = useState(false);
   const [summaryNow, setSummaryNow] = useState<string | null>(null);
   const copy = async () => {
     if (!p) return;
     try {
-      await navigator.clipboard.writeText(performanceText({ ...p, summary: summaryNow ?? p.summary }));
+      await navigator.clipboard.writeText(performanceText({ ...p, summary: summaryNow ?? p.summary }, emails.data ?? null));
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1800);
     } catch {
@@ -269,7 +279,7 @@ export function DailyPage() {
               <Loading lines={10} label="Loading daily performance" />
             ) : (
               <>
-                <Hero p={p} />
+                <Hero p={p} emails={emails.data ?? null} />
                 <PhoneDay p={p} />
                 <WorkLog key={day} day={day} p={p} onChanged={() => setDaysKey((k) => k + 1)} />
                 <Conclusion key={`c-${day}`} day={day} initial={p.summary ?? ''} onSaved={() => setDaysKey((k) => k + 1)} onChange={setSummaryNow} />
@@ -283,7 +293,7 @@ export function DailyPage() {
       </div>
 
       <div className="dp-print" aria-hidden="true">
-        {(printDays ?? (p ? [{ ...p, summary: summaryNow ?? p.summary }] : [])).map((d) => (
+        {(printDays ?? (p ? [{ ...p, summary: summaryNow ?? p.summary, emails_sent: emails.data ?? null }] : [])).map((d) => (
           <PrintDay key={d.day} p={d} name={name} />
         ))}
       </div>
@@ -293,21 +303,17 @@ export function DailyPage() {
 
 // ---- Hero ---------------------------------------------------------------------------------
 
-/** Mails ticked off: sent_today for today, mail_queue rows sent that day otherwise. */
-function MailsSentTile({ day }: { day: string }) {
-  const today = amsDate();
-  const { sentToday, loaded } = useMails();
-  const other = useAsync(() => (day === today ? Promise.resolve(null) : fetchMailsSentOn(day)), [day, today]);
-  const n = day === today ? (loaded ? sentToday : null) : other.data ?? null;
+/** Emails sent that day: call-note mails, ticked mails and mailbox mails, counted once. */
+function EmailsTile({ n }: { n: number | null }) {
   return (
     <div className="card kpi dp-kpi">
-      <h2 className="kpi-label">Mails sent</h2>
+      <h2 className="kpi-label">Emails sent</h2>
       <div className="kpi-value num">{n == null ? '…' : fmtInt(n)}</div>
     </div>
   );
 }
 
-function Hero({ p }: { p: DailyPerformance }) {
+function Hero({ p, emails }: { p: DailyPerformance; emails: number | null }) {
   const d = p.briefing.done;
   return (
     <section aria-label="The day in numbers">
@@ -325,7 +331,7 @@ function Hero({ p }: { p: DailyPerformance }) {
             </div>
           );
         })}
-        <MailsSentTile day={p.day} />
+        <EmailsTile n={emails} />
       </div>
       <p className="dp-subline">
         First call <strong className="num">{p.first_call_at ? fmtTime(p.first_call_at) : '–'}</strong> · last activity{' '}
@@ -872,7 +878,7 @@ function PastDays({ rows, error, reload, current, onOpen }: { rows: WorkDay[] | 
 
 // ---- Print -------------------------------------------------------------------------------------
 
-function PrintDay({ p, name }: { p: DailyPerformance; name: string }) {
+function PrintDay({ p, name }: { p: DailyPerformance & { emails_sent?: number | null }; name: string }) {
   const ms = metrics(p);
   const total = p.work.reduce((s, w) => s + (w.minutes ?? 0), 0);
   return (
@@ -892,6 +898,12 @@ function PrintDay({ p, name }: { p: DailyPerformance; name: string }) {
                 </div>
               </td>
             ))}
+            {p.emails_sent != null && (
+              <td>
+                <div className="dp-pk-label">Emails sent</div>
+                <div className="dp-pk-value">{fmtInt(p.emails_sent)}</div>
+              </td>
+            )}
           </tr>
         </tbody>
       </table>

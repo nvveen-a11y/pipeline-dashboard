@@ -2,7 +2,7 @@ import { GapMark } from '../lib/gaps';
 import { AttentionFlag } from '../lib/attention';
 import { ImportantMark } from '../lib/important';
 import { DragEvent, KeyboardEvent, useEffect, useState } from 'react';
-import { errorMessage, fetchPriorityBoard, PriorityCounts, setPriority } from '../data/api';
+import { errorMessage, fetchPriorityBoard, KeyFilter, PriorityCounts, setPriority } from '../data/api';
 import type { Priority, PriorityRow, QuickList } from '../data/types';
 import { PRIORITIES } from '../data/types';
 import { fmtDateTime, fmtEur, fmtInt } from '../lib/format';
@@ -127,13 +127,13 @@ export function PriorityBoard({
   counts: PriorityCounts | undefined;
   reloadKey: number;
   /** "Important note" filter (null = off). */
-  leadKeys?: string[] | null;
+  leadKeys?: KeyFilter | null;
   onOpen: (r: PriorityRow) => void;
   onChanged: () => void;
 }) {
   const q = useAsync(
     () => fetchPriorityBoard(brand, search, list, priorities, PER_COLUMN, leadKeys),
-    [brand, search, list, priorities.join(','), reloadKey, (leadKeys ?? ['∅']).join('\n')],
+    [brand, search, list, priorities.join(','), reloadKey, JSON.stringify(leadKeys)],
     { live: true },
   );
   const [cols, setCols] = useState<Record<Priority, PriorityRow[]> | null>(null);
