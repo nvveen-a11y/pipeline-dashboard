@@ -6,6 +6,7 @@ import {
   deleteWorkItem,
   errorMessage,
   fetchCalledLeadKeys,
+  fetchMailsSentOn,
   fetchDailyPerformance,
   fetchWorkDays,
   reorderWorkItems,
@@ -25,6 +26,7 @@ import { useToast } from '../lib/toast';
 import { addDays, amsDate, startOfWeek } from '../lib/time';
 import { useAsync } from '../lib/useAsync';
 import { useGaps } from '../lib/gaps';
+import { useMails } from '../lib/mails';
 
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -289,6 +291,20 @@ export function DailyPage() {
 
 // ---- Hero ---------------------------------------------------------------------------------
 
+/** Mails ticked off: sent_today for today, mail_queue rows sent that day otherwise. */
+function MailsSentTile({ day }: { day: string }) {
+  const today = amsDate();
+  const { sentToday, loaded } = useMails();
+  const other = useAsync(() => (day === today ? Promise.resolve(null) : fetchMailsSentOn(day)), [day, today]);
+  const n = day === today ? (loaded ? sentToday : null) : other.data ?? null;
+  return (
+    <div className="card kpi dp-kpi">
+      <h2 className="kpi-label">Mails sent</h2>
+      <div className="kpi-value num">{n == null ? '…' : fmtInt(n)}</div>
+    </div>
+  );
+}
+
 function Hero({ p }: { p: DailyPerformance }) {
   const d = p.briefing.done;
   return (
@@ -307,6 +323,7 @@ function Hero({ p }: { p: DailyPerformance }) {
             </div>
           );
         })}
+        <MailsSentTile day={p.day} />
       </div>
       <p className="dp-subline">
         First call <strong className="num">{p.first_call_at ? fmtTime(p.first_call_at) : '–'}</strong> · last activity{' '}

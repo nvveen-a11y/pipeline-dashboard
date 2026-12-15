@@ -1,3 +1,4 @@
+import { MailBanner } from './Mails';
 import { GapMark } from '../lib/gaps';
 import { AttentionFlag, AttentionToggle } from '../lib/attention';
 import { ImportantBox, ImportantMark, useImportant } from '../lib/important';
@@ -166,6 +167,7 @@ export function LeadDrawer({
             </button>
           </div>
 
+          <MailBanner leadKey={lead.lead_key} />
           {importantNote && <ImportantBox note={importantNote} onHandled={() => void clearImportant(importantNote)} />}
 
           <section className="drawer-section drawer-section-first">

@@ -1,3 +1,4 @@
+import { MailsReminder } from '../components/Mails';
 import { overdueFirst, ReminderText, useAttention } from '../lib/attention';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -198,6 +199,8 @@ export function CloseDayPage() {
               <p className="report-by">{name} · Online Essentials</p>
               {b.goals?.focus && <p className="report-focus serif">“{b.goals.focus}”</p>}
             </header>
+
+            {day === today && <MailsReminder />}
 
             <section className="rsec" aria-labelledby="r-results">
               <h2 id="r-results" className="eyebrow">

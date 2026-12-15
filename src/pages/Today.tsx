@@ -2,6 +2,7 @@ import { GapMark } from '../lib/gaps';
 import { AttentionFlag } from '../lib/attention';
 import { AttentionCard } from '../components/AttentionCard';
 import { FollowUpCard } from '../components/FollowUpCard';
+import { MailsHomeCard } from '../components/Mails';
 import { ImportantNotesCard } from '../components/ImportantNotesCard';
 import { ImportantMark } from '../lib/important';
 import { displayBrand } from '../data/types';
@@ -402,6 +403,7 @@ export function TodayPage() {
         Today{period !== 'today' && <span className="muted"> · {periodLabel(period).toLowerCase()}</span>}
       </h1>
       <AttentionCard />
+      <MailsHomeCard />
       <FollowUpCard />
       <SalesHero />
       <PlanForToday reloadKey={callKey} />

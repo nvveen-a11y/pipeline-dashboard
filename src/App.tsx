@@ -18,6 +18,8 @@ import { ThemeProvider } from './lib/theme';
 import { ImportantProvider } from './lib/important';
 import { AttentionProvider } from './lib/attention';
 import { GapsProvider } from './lib/gaps';
+import { MailsProvider } from './lib/mails';
+import { MailsPage } from './pages/Mails';
 import { LeadDrawerByKey } from './components/LeadDrawerByKey';
 import { useState } from 'react';
 import { ToastProvider } from './lib/toast';
@@ -51,6 +53,7 @@ function Shell() {
       <BriefingProvider>
       <AttentionProvider>
       <GapsProvider>
+      <MailsProvider>
       <ImportantProvider onOpenLead={(key, name) => setNoteLead({ key, name })}>
       <a href="#main" className="skip-link" onClick={(e) => { e.preventDefault(); document.getElementById('main')?.focus(); }}>
         Skip to content
@@ -63,6 +66,7 @@ function Shell() {
           <Route path="/close" element={<CloseDayPage />} />
           <Route path="/pipeline" element={<PipelinePage />} />
           <Route path="/calendar" element={<CalendarPage />} />
+          <Route path="/mails" element={<MailsPage />} />
           <Route path="/daily" element={<DailyPage />} />
           <Route path="/daily/:day" element={<DailyPage />} />
           <Route path="/opportunities" element={<OpportunitiesPage />} />
@@ -79,6 +83,7 @@ function Shell() {
       <BriefingModal />
       {noteLead && <LeadDrawerByKey leadKey={noteLead.key} name={noteLead.name} onClose={() => setNoteLead(null)} />}
       </ImportantProvider>
+      </MailsProvider>
       </GapsProvider>
       </AttentionProvider>
       </BriefingProvider>

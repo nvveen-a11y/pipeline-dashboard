@@ -9,12 +9,14 @@ import { NO_BRAND } from '../data/types';
 import { openAgendaCount, useBriefing } from '../lib/briefing';
 import { useLive } from '../lib/live';
 import { fmtTime } from '../lib/format';
+import { useMails } from '../lib/mails';
 
 const NAV = [
   { to: '/briefing', label: 'Briefing' },
   { to: '/', label: 'Today', end: true },
   { to: '/pipeline', label: 'Pipeline' },
   { to: '/calendar', label: 'Calendar' },
+  { to: '/mails', label: 'Mails' },
   { to: '/daily', label: 'Daily performance' },
   { to: '/opportunities', label: 'Opportunities' },
   { to: '/insights', label: 'Insights' },
@@ -76,6 +78,7 @@ export function Header() {
   const { session } = useSession();
   const { data: briefing } = useBriefing();
   const openItems = openAgendaCount(briefing);
+  const mailCount = useMails().list.length;
   const { lastRefresh, failing, refreshNow } = useLive();
 
   return (
@@ -88,6 +91,12 @@ export function Header() {
           {NAV.map((n) => (
             <NavLink key={n.to} to={n.to} end={n.end} className={({ isActive }) => (isActive ? 'active' : '')}>
               {n.label}
+              {n.to === '/mails' && mailCount > 0 && (
+                <span className="nav-badge mail-badge" title={`${mailCount} ${mailCount === 1 ? 'mail' : 'mails'} to send`}>
+                  {mailCount}
+                  <span className="sr-only"> to send</span>
+                </span>
+              )}
               {n.to === '/briefing' && openItems > 0 && (
                 <span className="nav-dot" title={`${openItems} open on today's agenda`}>
                   <span className="sr-only"> ({openItems} open on today's agenda)</span>

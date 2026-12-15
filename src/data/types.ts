@@ -940,3 +940,33 @@ export interface PerformanceReport {
   day: PerfDay | null;
   month: PerfMonth | null;
 }
+
+// ---- Mails to send (Update 17) -----------------------------------------------------------
+
+export interface MailItem {
+  id: string;
+  lead_name: string;
+  lead_key: string;
+  hubspot_record_id: string | null;
+  email: string | null;
+  phone: string | null;
+  brand: string | null;
+  /** "Generic callback", "Personal callback", "Successful sale", "Added by hand". */
+  context: string | null;
+  /** The note typed with that callback / sale. */
+  note: string | null;
+  queued_at: string;
+  days_waiting: number;
+  next_follow_up_at: string | null;
+  last_outcome_text: string | null;
+  /** Up to 3 recent call notes. */
+  recent_notes: { at: string; outcome: string | null; note: string }[];
+}
+
+export interface MailQueue {
+  /** Oldest first. */
+  open: MailItem[];
+  sent_today: number;
+}
+
+export type MailKind = 'callback' | 'sale' | 'other';

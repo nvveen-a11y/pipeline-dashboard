@@ -32,6 +32,7 @@ import type { CalendarItem } from './types';
 import type { DailyPerformance, WorkDay, WorkItem, WorkItemInput } from './types';
 import type { FollowUpGap } from './types';
 import type { PerfDay, PerfMonth, PerfMonthDay, PerformanceReport } from './types';
+import type { MailItem, MailQueue } from './types';
 import type { CommissionMonth, CommissionReport, CommissionReportError, CommissionShareState, CommissionStatus } from './types';
 import { addDays, amsDate, DateRange, rangeInstants, startOfDayInstant, startOfWeek } from '../lib/time';
 
@@ -1455,4 +1456,41 @@ export async function fetchPerformanceReport(
         : null,
     },
   };
+}
+
+// ---- Mails to send (Update 17) --------------------------------------------------------
+
+export async function fetchMailQueue(): Promise<MailQueue> {
+  const raw = check(await supabase.rpc('get_mail_queue')) as Partial<MailQueue> | null;
+  return {
+    open: arr<MailItem>(raw?.open).map((m) => ({ ...m, days_waiting: Number(m.days_waiting ?? 0), recent_notes: arr(m.recent_notes) })),
+    sent_today: Number(raw?.sent_today ?? 0),
+  };
+}
+
+/** 'sent' ticks it off, 'cancel' removes it, 'todo' adds or updates (null fields stay as they are). */
+export async function setMail(
+  leadName: string,
+  status: 'sent' | 'cancel' | 'todo',
+  fields: { hubspot_record_id?: string | null; email?: string | null; phone?: string | null; note?: string | null; context?: string | null } = {},
+): Promise<void> {
+  check(
+    await supabase.rpc('set_mail', {
+      p_lead_name: leadName,
+      p_status: status,
+      p_hubspot_record_id: fields.hubspot_record_id ?? null,
+      p_email: fields.email ?? null,
+      p_phone: fields.phone ?? null,
+      p_note: fields.note ?? null,
+      p_context: fields.context ?? null,
+    }),
+  );
+}
+
+/** Mails ticked off on an Amsterdam day. */
+export async function fetchMailsSentOn(day: string): Promise<number> {
+  const { fromIso, toIso } = rangeInstants({ from: day, to: day });
+  const res = await supabase.from('mail_queue').select('id', { count: 'exact', head: true }).gte('sent_at', fromIso).lt('sent_at', toIso);
+  if (res.error) throw new Error(res.error.message);
+  return res.count ?? 0;
 }
